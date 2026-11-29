@@ -4,6 +4,17 @@ use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tauri::Emitter;
 
+/// Progress line for scripts/native-smoke.mjs: a timeout names the last phase reached.
+fn phase(name: &str) {
+    println!("FIXTURE_PHASE {name}");
+}
+static IPC_READY: AtomicBool = AtomicBool::new(false);
+fn ipc_ready() {
+    if !IPC_READY.swap(true, Ordering::AcqRel) {
+        phase("ipc-ready");
+    }
+}
+
 #[derive(Default)]
 struct Fixture {
     saved: AtomicUsize,
@@ -23,10 +34,12 @@ fn status(fixture: &Fixture) -> Value {
 }
 #[tauri::command]
 fn get_sync_status(fixture: tauri::State<'_, Fixture>) -> Value {
+    ipc_ready();
     status(&fixture)
 }
 #[tauri::command]
 fn get_settings(fixture: tauri::State<'_, Fixture>) -> Value {
+    ipc_ready();
     json!({"folder":if fixture.folder_saved.load(Ordering::Acquire) { Some("/fixture/_retail_") } else { None },
         "hasApiKey":fixture.saved.load(Ordering::Acquire) > 0, "autoStart":false, "autoStartError":null, "notificationsEnabled":false, "notificationPermission":"unknown"})
 }
@@ -126,6 +139,12 @@ mod updater {
         Ok(None)
     }
 }
+fn page_load_phase(event: tauri::webview::PageLoadEvent) -> &'static str {
+    match event {
+        tauri::webview::PageLoadEvent::Started => "page-load-started",
+        tauri::webview::PageLoadEvent::Finished => "page-load-finished",
+    }
+}
 pub fn run() {
     let mut context = tauri::generate_context!();
     // Rebuild the configured main window to install automation before any application JS.
@@ -150,8 +169,10 @@ pub fn run() {
                         .replace("__SMOKE_VERSION__", env!("CARGO_PKG_VERSION")),
                 )
                 .build()?;
+            phase("window-created");
             Ok(())
         })
+        .on_page_load(|_, payload| phase(page_load_phase(payload.event())))
         .invoke_handler(tauri::generate_handler![
             get_sync_status,
             open_log_folder,

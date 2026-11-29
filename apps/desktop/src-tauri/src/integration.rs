@@ -14,6 +14,10 @@ use std::{
 };
 use tauri::{Emitter, Manager};
 const HARNESS_MARKER: &str = "WOWTHING_ISOLATED_HARNESS_V1";
+/// Progress line for scripts/native-integration.mjs: a timeout names the last phase reached.
+fn phase(name: &str) {
+    println!("FIXTURE_PHASE {name}");
+}
 pub(crate) fn root() -> PathBuf {
     let root = PathBuf::from(
         std::env::var_os("WOWTHING_TEST_ROOT").expect("isolated fixture root required"),
@@ -229,6 +233,10 @@ async fn get_settings(app: tauri::AppHandle) -> Result<crate::settings::Settings
 }
 #[tauri::command]
 fn integration_control(app: tauri::AppHandle, action: String) -> Result<serde_json::Value, String> {
+    // `state` is polled every 50ms; only real actions mark progress.
+    if action != "state" {
+        phase(&format!("control:{action}"));
+    }
     let counts = app.state::<Arc<Counts>>();
     let window = app
         .get_webview_window("main")
@@ -504,8 +512,15 @@ pub fn run() {
                     .replace("__SMOKE_VERSION__", env!("CARGO_PKG_VERSION")),
                 )
                 .build()?;
+            phase("window-created");
             tray::setup_system_tray_menu(app.handle())?;
             Ok(())
+        })
+        .on_page_load(|_, payload| {
+            phase(match payload.event() {
+                tauri::webview::PageLoadEvent::Started => "page-load-started",
+                tauri::webview::PageLoadEvent::Finished => "page-load-finished",
+            })
         })
         .invoke_handler(tauri::generate_handler![
             crate::commands::submit_addon_data::submit_addon_data,

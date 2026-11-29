@@ -7,6 +7,11 @@ import { fileURLToPath } from 'node:url'
 import { tauriInvocation } from './launchers.mjs'
 export const marker = 'WOWTHING_ISOLATED_HARNESS_V1'
 export const root = fileURLToPath(new URL('../', import.meta.url))
+// Fixtures print `FIXTURE_PHASE <name>` as they progress, so a timeout can say where it stalled.
+export function stallReason(stdout) {
+  const phases = stdout.split('\n').filter(line => line.startsWith('FIXTURE_PHASE ')).map(line => line.slice('FIXTURE_PHASE '.length).trim())
+  return phases.length ? `last fixture phase: ${phases.at(-1)} (${phases.length} phases reached)` : 'no fixture phase reached: the window was never created'
+}
 export async function command(executable, args, options = {}) {
   return runProcess(executable, args, { cwd: root, ...options })
 }
@@ -58,7 +63,12 @@ export async function runFixture(binary, reportDirectory = resolve(root, 'test-r
     const preferences = JSON.parse(await readFile(join(temporary, 'settings.json'), 'utf8'))
     if ('api-key' in preferences || !preferences['last-success']) throw new Error('upgrade fixture did not persist migration and upload')
     return report
-  } catch (error) { failure = error.message; safeToRemove = error.report?.processClosed !== false && error.report?.treeClosed !== false; throw error } finally {
+  } catch (error) {
+    if (error.report?.timedOut) error.message += `; ${stallReason(stdout)}`
+    failure = error.message
+    safeToRemove = error.report?.processClosed !== false && error.report?.treeClosed !== false
+    throw error
+  } finally {
     await mkdir(reportDirectory, { recursive: true })
     await writeFile(join(reportDirectory, 'stdout.log'), stdout)
     await writeFile(join(reportDirectory, 'stderr.log'), stderr)
