@@ -1,5 +1,18 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+/** Empty when nothing scrolls sideways; otherwise the elements past the right edge, so the failure names its cause. */
+const horizontalOverflow = (page: Page) => page.evaluate(() => {
+  const { scrollWidth } = document.documentElement
+  if (scrollWidth <= innerWidth) return []
+  const offenders = [...document.querySelectorAll('body, body *')].flatMap((element) => {
+    const right = Math.ceil(element.getBoundingClientRect().right)
+    if (right <= innerWidth) return []
+    const classes = [...element.classList].slice(0, 6).map(name => `.${name}`).join('')
+    return [`${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}${classes} right=${right}px > ${innerWidth}px`]
+  })
+  return offenders.length ? offenders : [`documentElement.scrollWidth=${scrollWidth}px > ${innerWidth}px`]
+})
 
 const version = readFileSync(new URL('../../src-tauri/Cargo.toml', import.meta.url), 'utf8').match(/^version = "([^"]+)"/m)![1]
 
@@ -19,7 +32,7 @@ test('fresh offline profile shows setup, preserves manual update feedback and be
   await expect(page.locator('html')).toHaveClass(/dark/)
   await page.screenshot({ path: test.info().outputPath('first-launch-dark.png'), animations: 'disabled' })
   await page.setViewportSize({ width: 440, height: 520 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await horizontalOverflow(page)).toEqual([])
   await expect(page.getByRole('link', { name: 'Open Settings', exact: true })).toBeInViewport()
   await page.screenshot({ path: test.info().outputPath('first-launch-minimum.png'), animations: 'disabled' })
   await page.setViewportSize({ width: 520, height: 640 })

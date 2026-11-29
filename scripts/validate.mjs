@@ -15,7 +15,7 @@
 // tree and untracked files) are classified into areas; each area maps to the
 // same commands CI runs. Logs: test-results/validate/<step>.log.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -47,8 +47,9 @@ export function classify(files) {
 }
 
 const node = (...args) => ({ command: process.execPath, args })
-const npm = (...args) => npmInvocation('npm', ['run', '--prefix', desktop, ...args])
-const eslint = (...args) => node(resolve(root, desktop, 'node_modules/eslint/bin/eslint.js'), ...args)
+// `installs: true` marks steps that need apps/desktop/node_modules (see installProblem).
+const npm = (...args) => ({ installs: true, ...npmInvocation('npm', ['run', '--prefix', desktop, ...args]) })
+const eslint = (...args) => ({ installs: true, ...node(resolve(root, desktop, 'node_modules/eslint/bin/eslint.js'), ...args) })
 const cargo = (...args) => ({ command: 'cargo', args })
 
 /**
@@ -90,6 +91,69 @@ export function plan({ files = [], all = false, full = false, staged = false, fi
     full && native && { id: 'native-integration', lane: 'post', timeout: minutes(25), ...node('scripts/native-integration.mjs') },
   ]
   return steps.filter(Boolean)
+}
+
+/**
+ * Compares package-lock.json with the lockfile npm writes into node_modules on
+ * install. Returns why the install is unusable, or null. `strict: false` only
+ * requires an install to exist (the pre-commit hook should not demand a fresh one).
+ */
+export function installProblem(lock, installed, { strict = true } = {}) {
+  if (!installed?.packages) return `${desktop}/node_modules is missing`
+  if (!strict) return null
+  const stale = Object.entries(lock?.packages ?? {}).filter(([path, entry]) => {
+    if (!path || entry.link) return false
+    const present = installed.packages[path]
+    return present ? present.version !== entry.version : !entry.optional && !entry.devOptional
+  })
+  return stale.length ? `${desktop}/node_modules does not match package-lock.json (${stale.length} package(s), e.g. ${stale[0][0].replace(/^.*node_modules\//, '')})` : null
+}
+
+const readJson = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null } }
+const isAlive = (pid) => { try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' } }
+
+/**
+ * One validate run at a time per checkout: runs share test-results/validate and
+ * the .nuxt/.output/target files that generate and the native steps rewrite.
+ * A lock whose process is gone, or older than any run can last, is taken over.
+ * Returns the release function.
+ */
+export function acquireLock(path, { pid = process.pid, alive = isAlive, now = Date.now, maxAge = minutes(180) } = {}) {
+  const held = holder => `another validate run${holder ? ` (pid ${holder.pid}, started ${holder.startedAt}, args: ${holder.args?.join(' ') || 'none'})` : ''} is using this checkout; wait for it to finish rather than starting a second one. If no run is active, delete ${relative(root, path)}`
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      writeFileSync(path, JSON.stringify({ pid, startedAt: new Date(now()).toISOString(), args: process.argv.slice(2) }), { flag: 'wx' })
+      return () => { if (readJson(path)?.pid === pid) { try { unlinkSync(path) } catch {} } }
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      const holder = readJson(path)
+      // An unreadable lock may be mid-write by a run that just started.
+      if (!holder && now() - statSync(path, { throwIfNoEntry: false })?.mtimeMs < 10_000) throw new Error(held(null), { cause: error })
+      const expired = holder && now() - Date.parse(holder.startedAt) > maxAge
+      if (holder && alive(holder.pid) && !expired) throw new Error(held(holder), { cause: error })
+      // Claim the stale lock by rename, so two runs replacing it cannot both win.
+      const claim = `${path}.${pid}.stale`
+      try { renameSync(path, claim) } catch (renameError) { if (renameError.code === 'ENOENT') continue; throw renameError }
+      if (readJson(claim)?.pid !== holder?.pid) { renameSync(claim, path); throw new Error(held(readJson(path)), { cause: error }) }
+      rmSync(claim, { force: true })
+    }
+  }
+  throw new Error(`could not take the validate lock ${relative(root, path)}`)
+}
+
+/** Releases on exit and on Ctrl+C/termination (Node skips `exit` for default signal deaths), then re-raises the signal. */
+function holdLock(path) {
+  const release = acquireLock(path)
+  process.once('exit', release)
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.once(signal, () => { release(); process.kill(process.pid, signal) })
+  }
+}
+
+/** Cargo embeds the generated assets and the post steps serve them: neither can pass after generate fails. */
+export function skipReason(step, results) {
+  const generateFailed = results.some(result => result.id === 'generate' && result.status === 'failed')
+  return generateFailed && ['cargo', 'post'].includes(step.lane) ? 'generate failed' : null
 }
 
 function git(...args) {
@@ -135,11 +199,18 @@ async function main() {
     for (const step of steps) console.log(`  [${step.lane}] ${step.id}: ${[step.command === process.execPath ? 'node' : step.command, ...step.args].join(' ')}`)
     return
   }
+  if (steps.some(step => step.installs)) {
+    const problem = installProblem(readJson(resolve(root, desktop, 'package-lock.json')), readJson(resolve(root, desktop, 'node_modules/.package-lock.json')), { strict: !options.staged })
+    if (problem) throw new Error(`${problem}; run \`npm ci --prefix ${desktop}\` first`)
+  }
   const logs = resolve(root, 'test-results/validate')
   await mkdir(logs, { recursive: true })
+  if (!options.staged) holdLock(resolve(logs, '.lock'))
   const results = []
   const run = async (step) => {
     const started = Date.now()
+    const skip = skipReason(step, results)
+    if (skip) { results.push({ ...step, status: 'skipped', note: skip }); console.log(`  - ${step.id.padEnd(20)} skipped: ${skip}`); return }
     if (step.optional && spawnSync(step.optional, ['--version'], { stdio: 'ignore' }).error) {
       results.push({ ...step, status: 'skipped', note: `${step.optional} not installed` }); console.log(`  - ${step.id.padEnd(20)} skipped: ${step.optional} not installed`); return
     }

@@ -216,7 +216,7 @@ The browser and native smoke tests use synthetic fixtures. They never touch your
 - **`cargo test`** covers file discovery and path-safety checks, the upload queue and retries, settings persistence, and a real sync worker running against a local server.
 
 CI runs all of these on macOS (Apple Silicon and Intel), Windows and Linux.
-See [docs/ci-validation.md](docs/ci-validation.md) for the full matrix, and [AGENTS.md](AGENTS.md) for the command catalog and security boundaries.
+See [docs/ci-validation.md](docs/ci-validation.md) for the full matrix, and [docs/architecture-notes.md](docs/architecture-notes.md) for the command catalog and security boundaries.
 </details>
 
 ### Building

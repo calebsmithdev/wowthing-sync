@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { classify, plan } from './validate.mjs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { acquireLock, classify, installProblem, plan, skipReason } from './validate.mjs'
 
 const scriptTests = ['scripts/a.test.mjs', 'scripts/signature-check.test.mjs']
 const ids = options => plan({ scriptTests, ...options }).map(step => step.id)
@@ -69,4 +73,46 @@ test('staged plans only lint/format the staged files', () => {
   assert.deepEqual(steps[0].args.slice(-2), ['src/app.vue', '../../scripts/ci-run.mjs'])
   assert.deepEqual(steps[1].args.slice(-2), ['apps/desktop/src-tauri/src/lib.rs', 'apps/desktop/src-tauri/build.rs'])
   assert.deepEqual(plan({ staged: true, files: ['docs/a.md'] }), [])
+})
+
+test('a missing or stale node_modules install is reported before any step runs', () => {
+  const lock = { packages: { '': { name: 'desktop' }, 'node_modules/nuxt': { version: '4.7.0' }, 'node_modules/@esbuild/linux-x64': { version: '0.27.0', optional: true }, 'node_modules/local': { link: true } } }
+  const installed = { packages: { 'node_modules/nuxt': { version: '4.7.0' } } }
+  assert.equal(installProblem(lock, installed), null, 'uninstalled optional platform packages and links are fine')
+  assert.match(installProblem(lock, null), /node_modules is missing/)
+  assert.match(installProblem(lock, { packages: { 'node_modules/nuxt': { version: '4.6.4' } } }), /does not match package-lock\.json \(1 package\(s\), e\.g\. nuxt\)/)
+  assert.match(installProblem(lock, { packages: {} }), /e\.g\. nuxt/, 'a required package that was never installed')
+  assert.equal(installProblem(lock, { packages: {} }, { strict: false }), null, 'the pre-commit hook only needs an install')
+  const steps = plan({ files: ['apps/desktop/src/app.vue', 'src/lib.rs'], scriptTests })
+  assert.ok(steps.filter(step => step.installs).every(step => step.command !== 'cargo'))
+  assert.deepEqual(steps.filter(step => step.installs).map(step => step.id), ['eslint', 'generate', 'typecheck', 'vitest'])
+})
+
+test('cargo and post steps are skipped once generate fails', () => {
+  const failed = [{ id: 'generate', status: 'failed' }]
+  assert.equal(skipReason({ id: 'clippy', lane: 'cargo' }, failed), 'generate failed')
+  assert.equal(skipReason({ id: 'native-smoke', lane: 'post' }, failed), 'generate failed')
+  assert.equal(skipReason({ id: 'typecheck', lane: 'node' }, failed), null)
+  assert.equal(skipReason({ id: 'clippy', lane: 'cargo' }, [{ id: 'generate', status: 'passed' }]), null)
+})
+
+test('a second validate run is refused while the first is alive; a dead holder is replaced', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'validate-lock-'))
+  const path = join(directory, '.lock')
+  try {
+    const release = acquireLock(path, { pid: 111 })
+    assert.throws(() => acquireLock(path, { pid: 222, alive: pid => pid === 111 }), /another validate run \(pid 111/)
+    const takeover = acquireLock(path, { pid: 333, alive: () => false })
+    assert.equal(JSON.parse(readFileSync(path, 'utf8')).pid, 333)
+    release()
+    assert.ok(existsSync(path), 'a replaced holder cannot release the new lock')
+    takeover()
+    assert.ok(!existsSync(path))
+    writeFileSync(path, '')
+    assert.throws(() => acquireLock(path, { pid: 444, alive: () => false }), /another validate run is using/, 'an unreadable lock may be mid-write')
+    assert.doesNotThrow(() => acquireLock(path, { pid: 444, alive: () => false, now: () => Date.now() + 60_000 }))
+    assert.throws(() => acquireLock(path, { pid: 555, alive: () => true }), /delete test-results|delete .*\.lock/, 'the refusal says how to clear a leftover lock')
+    assert.doesNotThrow(() => acquireLock(path, { pid: 555, alive: () => true, now: () => Date.now() + 4 * 3_600_000 }), 'a reused pid cannot hold an expired lock')
+    assert.ok(!existsSync(`${path}.555.stale`), 'the claimed stale lock is removed')
+  } finally { await rm(directory, { recursive: true, force: true }) }
 })
