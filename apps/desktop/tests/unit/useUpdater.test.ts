@@ -8,8 +8,8 @@ vi.unmock('@tauri-apps/api/core')
 vi.mock('@tauri-apps/api/event', () => ({ listen: mockListen }))
 vi.mock('@tauri-apps/plugin-updater', async original => ({ ...await original<typeof import('@tauri-apps/plugin-updater')>(), check: mockCheck }))
 vi.mock('@tauri-apps/plugin-process', () => ({ relaunch: mockRelaunch }))
-function createUpdate() {
-  const update = new Update({ rid: 1, currentVersion: '1.0.7', version: '1.0.8', rawJson: {} })
+function createUpdate(version = '1.0.8') {
+  const update = new Update({ rid: 1, currentVersion: '1.0.7', version, rawJson: {} })
   return { update, close: vi.spyOn(update, 'close').mockResolvedValue(undefined), downloadAndInstall: vi.spyOn(update, 'downloadAndInstall').mockResolvedValue(undefined) }
 }
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (reason: unknown) => void; const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail }); return { promise, resolve, reject } }
@@ -26,13 +26,14 @@ describe('shared updater controller', () => {
   afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks() })
 
   it('closes check resources and polls without overlapping', async () => {
-    const first = createUpdate(); const second = createUpdate()
+    const first = createUpdate(); const second = createUpdate('1.0.9')
     mockCheck.mockResolvedValueOnce(first.update).mockResolvedValueOnce(second.update)
     const updater = createUpdater(); updater.start(); await flushPromises()
     expect(updater.phase.value).toBe('available'); expect(first.close).toHaveBeenCalledOnce()
     await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS - 1)
     expect(mockCheck).toHaveBeenCalledOnce()
     await vi.advanceTimersByTimeAsync(1)
+    expect(updater.version.value).toBe('1.0.9')
     expect(second.close).toHaveBeenCalledOnce(); expect(first.downloadAndInstall).not.toHaveBeenCalled(); updater.stop()
   })
   it('shows download progress and closes before relaunch', async () => {
@@ -98,6 +99,24 @@ describe('shared updater controller', () => {
     expect(updater.phase.value).toBe('available'); expect(updater.error.value).toBeNull()
     expect(updater.visible.value).toBe(true); updater.stop()
   })
+  it.each([true, false])('preserves an available update with visibility %s when a background check fails', async (visible) => {
+    const resource = createUpdate()
+    mockCheck.mockResolvedValueOnce(resource.update).mockRejectedValueOnce(new Error('Offline'))
+    const updater = createUpdater()
+    updater.start()
+    await flushPromises()
+    if (!visible) updater.dismiss()
+
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS)
+
+    expect(mockCheck).toHaveBeenCalledTimes(2)
+    expect(updater.phase.value).toBe('available')
+    expect(updater.visible.value).toBe(visible)
+    expect(updater.version.value).toBe('1.0.8')
+    expect(updater.error.value).toBeNull()
+    expect(updater.errorOperation.value).toBeNull()
+    updater.stop()
+  })
   it('shows failed manual checks without letting the next automatic failure reopen the banner', async () => {
     mockCheck.mockRejectedValue(new Error('Offline'))
     const updater = createUpdater(); updater.start(); await flushPromises()
@@ -110,12 +129,14 @@ describe('shared updater controller', () => {
     updater.stop()
   })
   it('shows the failure when a tray request joins an automatic check', async () => {
-    const pending = deferred<null>(); mockCheck.mockReturnValueOnce(pending.promise)
+    const pending = deferred<null>()
+    mockCheck.mockResolvedValueOnce(createUpdate().update).mockReturnValueOnce(pending.promise)
     const updater = createUpdater(); updater.start(); await flushPromises()
-    expect(updater.visible.value).toBe(false)
+    expect(updater.phase.value).toBe('available')
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS)
     listener?.({ payload: { source: 'tray' } })
     pending.reject(new Error('Offline')); await flushPromises()
-    expect(mockCheck).toHaveBeenCalledOnce(); expect(updater.visible.value).toBe(true)
+    expect(mockCheck).toHaveBeenCalledTimes(2); expect(updater.visible.value).toBe(true)
     expect(updater.phase.value).toBe('error'); expect(updater.error.value).toContain('Offline')
     updater.stop()
   })
