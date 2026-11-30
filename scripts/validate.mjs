@@ -156,23 +156,22 @@ export function skipReason(step, results) {
   return generateFailed && ['cargo', 'post'].includes(step.lane) ? 'generate failed' : null
 }
 
-function git(...args) {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
-  return result.status === 0 ? result.stdout.trim() : null
-}
-const lines = text => (text ?? '').split('\n').map(line => line.trim()).filter(Boolean)
-
-export function changedFiles({ base, staged }) {
-  if (staged) return { files: lines(git('diff', '--cached', '--name-only', '--diff-filter=ACMR')), base: 'index' }
+export function changedFiles({ base, staged, cwd = root, env = process.env }) {
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd, env, encoding: 'utf8' })
+    return result.status === 0 ? result.stdout : null
+  }
+  const paths = (...args) => (git(...args, '-z') ?? '').split('\0').filter(Boolean)
+  if (staged) return { files: paths('diff', '--cached', '--name-only', '--diff-filter=ACMR'), base: 'index' }
   if (base && !git('rev-parse', '--verify', '--quiet', `${base}^{commit}`)) throw new Error(`--base ${base} is not a commit`)
-  const reference = base ?? git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD') ?? 'main'
-  const mergeBase = git('merge-base', 'HEAD', reference)
+  const reference = base ?? git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD')?.trim() ?? 'main'
+  const mergeBase = git('merge-base', 'HEAD', reference)?.trim()
   // Without a merge base the branch's commits are unknown: check everything rather than nothing.
   if (!mergeBase) return { files: [], base: `${reference} (no merge base)`, all: true }
   const files = new Set([
-    ...lines(git('diff', '--name-only', mergeBase)),
-    ...lines(git('diff', '--name-only', 'HEAD')),
-    ...lines(git('ls-files', '--others', '--exclude-standard')),
+    ...paths('diff', '--name-only', mergeBase),
+    ...paths('diff', '--name-only', 'HEAD'),
+    ...paths('ls-files', '--others', '--exclude-standard'),
   ])
   return { files: [...files].sort(), base: `${reference}@${mergeBase.slice(0, 8)}` }
 }
