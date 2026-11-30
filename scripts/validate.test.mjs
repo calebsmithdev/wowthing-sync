@@ -1,13 +1,62 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { acquireLock, classify, installProblem, plan, skipReason } from './validate.mjs'
+import { dirname, join } from 'node:path'
+import { acquireLock, changedFiles, classify, installProblem, plan, skipReason } from './validate.mjs'
 
 const scriptTests = ['scripts/a.test.mjs', 'scripts/signature-check.test.mjs']
 const ids = options => plan({ scriptTests, ...options }).map(step => step.id)
+
+test('Git path lists preserve non-ASCII characters and whitespace', async () => {
+  // Hooks can export GIT_DIR and GIT_INDEX_FILE for the real worktree.
+  const env = { ...process.env }
+  const localGitVars = execFileSync('git', ['rev-parse', '--local-env-vars'], { encoding: 'utf8' }).trim().split(/\r?\n/)
+  for (const name of localGitVars) delete env[name]
+
+  const cwd = await mkdtemp(join(tmpdir(), 'validate-git-'))
+  const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' })
+  const commit = message => git('-c', 'user.name=Validate Test', '-c', 'user.email=validate@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', message)
+  const write = (path, content = '') => {
+    const file = join(cwd, path)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, content)
+  }
+  try {
+    git('init', '-q')
+    git('config', 'core.quotePath', 'true')
+    git('config', 'core.hooksPath', '.git/hooks-disabled')
+
+    const workingTree = 'docs/page with spaces.md'
+    write(workingTree, 'original\n')
+    git('add', '--', workingTree)
+    commit('Base')
+    const base = git('rev-parse', 'HEAD').trim()
+
+    const unicode = 'apps/desktop/src/café.vue'
+    write(unicode)
+    git('add', '--', unicode)
+    write(workingTree, 'changed\n')
+    git('add', '--', workingTree)
+    commit('Branch changes')
+    assert.ok(ids({ files: changedFiles({ base, cwd, env }).files }).includes('vitest'))
+
+    // Restoring the base contents makes this path visible only in the HEAD diff.
+    write(workingTree, 'original\n')
+    const staged = process.platform === 'win32' ? 'scripts/line break.mjs' : 'scripts/line\nbreak.mjs'
+    const untracked = process.platform === 'win32' ? ' untracked name' : ' untracked name '
+    write(staged)
+    git('add', '--', staged)
+    write(untracked)
+
+    assert.deepEqual(changedFiles({ base, cwd, env }).files, [staged, unicode, untracked, workingTree].sort())
+    const index = changedFiles({ staged: true, cwd, env })
+    assert.deepEqual(index, { files: [staged], base: 'index' })
+    assert.equal(plan({ staged: true, files: index.files })[0].args.at(-1), join('..', '..', staged))
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
 
 test('files are classified into validation areas', () => {
   assert.deepEqual(classify(['apps/desktop/src-tauri/src/lib.rs']), { rust: true, frontend: false, scripts: false, workflows: false, release: false })
