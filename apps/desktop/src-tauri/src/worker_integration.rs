@@ -1182,6 +1182,47 @@ fn real_worker_retries_http_failures_and_reports_bounded_timeouts() {
     assert_eq!(preferences.get("last-success"), None);
     service.shutdown();
 }
+
+#[test]
+fn real_worker_retries_an_unchanged_file_after_temporary_failure() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("root");
+    file(&root, "A", "unchanged payload");
+    let server = Server::new(vec![(503, Duration::ZERO); 3]);
+    let io = io(&temp, &server);
+    let notifications = io.notifications.clone();
+    let service = SyncService::start_with_io(io);
+    configure(&service, &root);
+
+    wait("temporary failure stays visible during backoff", || {
+        !notifications.lock().unwrap().is_empty()
+    });
+    let state = service.snapshot();
+    assert_eq!(state.failures.len(), 1);
+    assert_eq!(state.pending, 1);
+    assert_eq!(state.last_success, None);
+    assert_eq!(server.bodies(), ["unchanged payload"; 3]);
+
+    wait_with_timeout(
+        "unchanged file automatically uploads after the 30-second backoff",
+        Duration::from_secs(45),
+        || service.snapshot().last_success.is_some(),
+        || format!("requests: {:?}", server.events.lock().unwrap()),
+    );
+    let state = service.snapshot();
+    assert!(state.failures.is_empty());
+    assert_eq!(state.pending, 0);
+    assert_eq!(server.bodies(), ["unchanged payload"; 4]);
+    assert_eq!(
+        *notifications.lock().unwrap(),
+        [BatchSummary {
+            uploaded: 0,
+            failed: 1
+        }]
+    );
+    service.shutdown();
+}
+
 #[test]
 fn real_worker_clears_removed_upload_failures_and_keeps_healthy_accounts_retryable() {
     for remove_account in [false, true] {

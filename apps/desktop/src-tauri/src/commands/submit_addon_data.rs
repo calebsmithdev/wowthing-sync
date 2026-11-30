@@ -43,9 +43,10 @@ pub(crate) async fn upload_file(
     client: &reqwest::Client,
     root: &crate::collector_fs::ApprovedRoot,
     file_path: &std::path::Path,
-) -> Result<String, String> {
-    let lua_contents = String::from_utf8(root.read(file_path)?)
-        .map_err(|_| "Collector is not valid UTF-8".to_string())?;
+) -> Result<String, UploadFailure> {
+    let bytes = root.read(file_path).map_err(UploadFailure::local)?;
+    let lua_contents = String::from_utf8(bytes)
+        .map_err(|_| UploadFailure::local("Collector is not valid UTF-8".into()))?;
     submit_addon_data_internal(client, endpoint, api_key, &lua_contents).await
 }
 #[derive(Debug)]
@@ -53,6 +54,15 @@ pub(crate) struct UploadFailure {
     pub message: String,
     pub retry_after: Option<Duration>,
     pub temporary: bool,
+}
+impl UploadFailure {
+    fn local(message: String) -> Self {
+        Self {
+            message,
+            retry_after: None,
+            temporary: false,
+        }
+    }
 }
 fn temporary_transport(
     timeout: bool,
@@ -81,7 +91,7 @@ fn retry_after(value: &str) -> Option<Duration> {
 pub(crate) async fn retry_upload<F, Fut, S, Sleep>(
     mut request: F,
     mut sleep: S,
-) -> Result<String, String>
+) -> Result<String, UploadFailure>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = Result<String, UploadFailure>>,
@@ -105,7 +115,7 @@ where
                 )
                 .await
             }
-            Err(error) => return Err(error.message),
+            Err(error) => return Err(error),
         }
     }
     unreachable!("bounded attempts return")
@@ -142,7 +152,7 @@ pub(crate) async fn submit_addon_data_internal(
     endpoint: &str,
     api_key: &str,
     lua_file: &str,
-) -> Result<String, String> {
+) -> Result<String, UploadFailure> {
     retry_upload(
         || async {
             let request =
@@ -267,11 +277,13 @@ mod retry_tests {
             .expect("upload should resolve against the loopback server");
 
             assert_eq!(requests, ["POST /upload/ HTTP/1.1\r\n"], "HTTP {status}");
+            let failure = result.unwrap_err();
             assert_eq!(
-                result.unwrap_err(),
-                "WoWthing returned an unexpected redirect.",
+                failure.message, "WoWthing returned an unexpected redirect.",
                 "HTTP {status}"
             );
+            // Permanent, so the worker's retry queue does not re-send it either.
+            assert!(!failure.temporary, "HTTP {status}");
         }
     }
 
@@ -350,7 +362,9 @@ mod retry_tests {
             |_| async { panic!("must not sleep/retry sooner than requested") },
         )
         .await;
-        assert!(result.is_err());
+        let failure = result.unwrap_err();
+        assert!(failure.temporary);
+        assert_eq!(failure.retry_after, Some(Duration::from_secs(3600)));
         assert_eq!(attempts, 1);
     }
     #[test]
