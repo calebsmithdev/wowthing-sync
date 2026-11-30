@@ -2,6 +2,10 @@ use serde::Serialize;
 use std::{future::Future, time::Duration};
 
 pub(crate) const WOWTHING_UPLOAD_ENDPOINT: &str = "https://wowthing.org/api/upload/";
+const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_REQUEST_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+const UPLOAD_BYTES_PER_SECOND: usize = 64 * 1024;
+
 #[derive(Serialize)]
 struct UploadPayload<'a> {
     #[serde(rename = "apiKey")]
@@ -20,7 +24,7 @@ pub(crate) fn http_client() -> Result<reqwest::Client, String> {
 fn upload_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(30))
+        .timeout(DEFAULT_REQUEST_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
 }
 
@@ -112,11 +116,26 @@ fn upload_request(
     api_key: &str,
     lua_file: &str,
 ) -> Result<reqwest::Request, reqwest::Error> {
-    client
+    let mut request = client
         .post(endpoint)
         .json(&UploadPayload { api_key, lua_file })
         .header("User-Agent", "WoWthing Sync - Tauri")
-        .build()
+        .build()?;
+    if let Some(body) = request.body().and_then(reqwest::Body::as_bytes) {
+        let deadline = upload_deadline(body.len());
+        // Keep the client default for small requests, including fixture clients.
+        if deadline > DEFAULT_REQUEST_TIMEOUT {
+            *request.timeout_mut() = Some(deadline);
+        }
+    }
+    Ok(request)
+}
+
+fn upload_deadline(body_bytes: usize) -> Duration {
+    // Reqwest's read timeout also runs while waiting for response headers.
+    // Budget the whole request using the encoded body size instead.
+    Duration::from_secs(body_bytes.div_ceil(UPLOAD_BYTES_PER_SECOND) as u64)
+        .clamp(DEFAULT_REQUEST_TIMEOUT, MAX_REQUEST_TIMEOUT)
 }
 pub(crate) async fn submit_addon_data_internal(
     client: &reqwest::Client,
@@ -392,5 +411,91 @@ mod retry_tests {
         ))
         .is_some());
         assert!(retry_after("garbage").is_none());
+    }
+}
+
+#[cfg(test)]
+mod timeout_tests {
+    use super::*;
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+        net::TcpListener,
+    };
+
+    const TEST_CLIENT_TIMEOUT: Duration = Duration::from_millis(250);
+    const TEST_LIMIT: Duration = Duration::from_secs(5);
+
+    fn test_client() -> reqwest::Client {
+        reqwest::Client::builder()
+            .no_proxy()
+            .timeout(TEST_CLIENT_TIMEOUT)
+            .build()
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn large_upload_survives_a_slow_body_read() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}/upload/", listener.local_addr().unwrap());
+        let client = test_client();
+        let lua = "a".repeat(4 * 1024 * 1024);
+        let request = upload_request(&client, &endpoint, "test", &lua).unwrap();
+        let body_size = request.body().unwrap().as_bytes().unwrap().len() as u64;
+        assert!(request.timeout().copied().unwrap() > DEFAULT_REQUEST_TIMEOUT);
+
+        let server = async {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut stream = BufReader::new(stream);
+            loop {
+                let mut line = String::new();
+                assert_ne!(stream.read_line(&mut line).await.unwrap(), 0);
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            // Make the upload outlast the injected client-wide deadline.
+            tokio::time::sleep(TEST_CLIENT_TIMEOUT * 2).await;
+            let bytes_read =
+                tokio::io::copy(&mut (&mut stream).take(body_size), &mut tokio::io::sink())
+                    .await
+                    .unwrap();
+            assert_eq!(bytes_read, body_size);
+            stream
+                .get_mut()
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+        };
+        let (response, ()) = tokio::time::timeout(TEST_LIMIT, async {
+            tokio::join!(client.execute(request), server)
+        })
+        .await
+        .unwrap();
+        assert_eq!(response.unwrap().status(), reqwest::StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn server_that_never_responds_times_out() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}/upload/", listener.local_addr().unwrap());
+        let client = test_client();
+        let request = upload_request(&client, &endpoint, "test", "lua").unwrap();
+        assert_eq!(request.timeout(), None);
+
+        // Hold the accepted socket open without sending an HTTP response.
+        let (result, accepted) = tokio::time::timeout(TEST_LIMIT, async {
+            tokio::join!(client.execute(request), listener.accept())
+        })
+        .await
+        .unwrap();
+        assert!(accepted.is_ok());
+        assert!(result.unwrap_err().is_timeout());
+    }
+
+    #[test]
+    fn deadline_uses_encoded_size_and_is_capped() {
+        assert_eq!(upload_deadline(1), DEFAULT_REQUEST_TIMEOUT);
+        assert_eq!(upload_deadline(32 * 1024 * 1024), Duration::from_secs(512));
+        assert_eq!(upload_deadline(192 * 1024 * 1024), MAX_REQUEST_TIMEOUT);
     }
 }
