@@ -305,6 +305,26 @@ fn wait_with_timeout(
         thread::sleep(Duration::from_millis(10));
     }
 }
+// cap-std opens directories without FILE_SHARE_DELETE, so on Windows deleting a
+// directory fails with ERROR_SHARING_VIOLATION (32) while a polling scan holds
+// it open. Scans are short, so retry until the scan releases it (#100).
+fn remove_during_scans(label: &str, remove: impl Fn() -> std::io::Result<()>) {
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    let start = Instant::now();
+    loop {
+        match remove() {
+            Ok(()) => return,
+            Err(error)
+                if cfg!(windows)
+                    && error.raw_os_error() == Some(ERROR_SHARING_VIOLATION)
+                    && start.elapsed() < Duration::from_secs(15) =>
+            {
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("{label}: {error}"),
+        }
+    }
+}
 fn configure(service: &SyncService, root: &Path) {
     service
         .configure(Some(crate::collector_fs::ApprovedRoot::open(root).unwrap()))
@@ -1249,9 +1269,10 @@ fn real_worker_clears_removed_upload_failures_and_keeps_healthy_accounts_retryab
         assert_eq!(server.bodies(), ["rejected payload", "healthy payload"]);
 
         if remove_account {
-            std::fs::remove_dir_all(failed.parent().unwrap().parent().unwrap()).unwrap();
+            let account = failed.parent().unwrap().parent().unwrap();
+            remove_during_scans("remove failed account", || std::fs::remove_dir_all(account));
         } else {
-            std::fs::remove_file(&failed).unwrap();
+            remove_during_scans("remove failed collector", || std::fs::remove_file(&failed));
         }
         wait("removed upload failure reconciled", || {
             let state = service.snapshot();
@@ -1294,7 +1315,9 @@ fn real_worker_preserves_upload_failures_on_failed_scan_until_successful_empty_s
     });
     assert!(service.snapshot().failures == [failure.clone()]);
     // Reopening a root with no account directory fails too, not empty discovery.
-    std::fs::remove_dir_all(root.join("WTF/Account")).unwrap();
+    remove_during_scans("remove account directory", || {
+        std::fs::remove_dir_all(root.join("WTF/Account"))
+    });
     wait_for_worker_passes(&io, 3);
     assert!(service.snapshot().failures == [failure]);
     assert!(service.snapshot().files.is_empty());
