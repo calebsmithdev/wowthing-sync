@@ -36,6 +36,8 @@ export function createUpdater() {
     // A manual request can join a background check and must still get its result.
     if (manual) { feedbackRequested = true; visible.value = true }
     if (operation) return operation
+    const hadAvailableUpdate = !install && !manual && phase.value === 'available'
+    const wasVisible = visible.value
     feedbackRequested = manual
     visible.value = manual
     clearTimeout(timer)
@@ -75,12 +77,16 @@ export function createUpdater() {
       }
       if (!disposed) await relaunch()
     })().catch((cause) => {
-      if (!disposed) {
-        error.value = String(cause)
-        errorOperation.value = install ? 'install' : 'check'
-        visible.value = feedbackRequested
-        phase.value = 'error'
+      if (disposed) return
+      if (hadAvailableUpdate && !feedbackRequested) {
+        phase.value = 'available'
+        visible.value = wasVisible
+        return
       }
+      error.value = String(cause)
+      errorOperation.value = install ? 'install' : 'check'
+      visible.value = feedbackRequested
+      phase.value = 'error'
     }).finally(() => {
       operation = undefined
       busy.value = false
