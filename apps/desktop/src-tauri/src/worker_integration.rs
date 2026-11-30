@@ -858,8 +858,14 @@ fn real_worker_discovers_replaces_coalesces_validates_and_persists_across_restar
     });
     assert_eq!(server.bodies().len(), 3, "rapid writes must coalesce");
     file(&root, "NEW", "new account");
-    wait("new account", || {
-        server.bodies().contains(&"new account".into())
+    // Shutdown discards an in-flight result (#74), so wait until the worker has
+    // committed the upload, not merely until the server received it (#99).
+    wait("new account upload persisted", || {
+        io.store.get("account-uploads").is_some_and(|value| {
+            value
+                .as_object()
+                .is_some_and(|uploads| uploads.keys().any(|file| file.contains("NEW")))
+        })
     });
     service.shutdown();
     let timestamp = io.store.get("last-success").unwrap();
