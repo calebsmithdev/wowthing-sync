@@ -1,10 +1,27 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { sourceVersion, verifyVersions, existingReleaseTarget, semver, stageArtifacts, mergeUpdater, PLATFORM_KEYS } from './release-metadata.mjs'
 
+test('release verification requires the exact main branch ref', () => {
+  const script = fileURLToPath(new URL('./release-metadata.mjs', import.meta.url))
+  for (const ref of ['refs/heads/main', 'refs/heads/feature', 'refs/tags/main', 'refs/pull/92/merge', undefined]) {
+    const env = ref === undefined ? {} : { GITHUB_REF: ref }
+    const result = spawnSync(process.execPath, [script, 'verify', '--require-main'], { env, encoding: 'utf8' })
+    assert.ifError(result.error)
+    if (ref === 'refs/heads/main') {
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /Release metadata verified/)
+    } else {
+      assert.equal(result.status, 1, ref)
+      assert.match(result.stderr, /Release workflow must run from refs\/heads\/main/)
+    }
+  }
+})
 test('Cargo is authoritative and lock/config/input/tag/app/updater drift is rejected', () => {
   const manifest = '[package]\nname = "wowthing-sync"\nversion = "1.0.7"\n[dependencies]\n'
   const lock = '[[package]]\nname = "wowthing-sync"\nversion = "1.0.7"\n'
