@@ -35,7 +35,7 @@ pub struct FileFailure {
     pub file: String,
     pub message: String,
 }
-/// Upload results since the queue was last empty; notified once as a whole.
+/// Fresh upload results since the last batch drained; notified once as a whole.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct BatchSummary {
     pub uploaded: usize,
@@ -177,7 +177,7 @@ pub(crate) trait WorkerIo: Send + Sync + 'static {
         false
     }
     fn emit(&self, status: &SyncStatus);
-    /// Called once when the queue drains after one or more uploads finished.
+    /// Called once when fresh work drains after one or more uploads finished.
     fn notify(&self, _summary: BatchSummary) -> Result<(), String> {
         Ok(())
     }
@@ -763,7 +763,7 @@ fn run(
             };
         state.reconcile_scan_failures(&prints, &mut scan_failures, failures);
         let files: Vec<_> = prints.keys().cloned().collect();
-        queue.retain(&files);
+        queue.retain(|file| prints.contains_key(file));
         previous.retain(|file, _| prints.contains_key(file));
         if files.is_empty() {
             state.error = Some("No readable, nonempty WoWthing_Collector.lua files found. Enable the addon and log out of WoW.".into());
@@ -788,14 +788,15 @@ fn run(
         }
         previous = prints;
         state.pending = queue.len();
-        // Checked after a scan, so writes made during the last upload extend the batch.
-        if queue.len() == 0 && !batch.is_empty() {
+        // Writes during the last upload can extend the batch. Deferred retries
+        // run in the background without delaying or repeating notifications.
+        if !queue.has_fresh_work() && !batch.is_empty() {
             if let Err(warning) = io.notify(std::mem::take(&mut batch)) {
                 state.warning = Some(warning);
             }
         }
         publish(&io, &shared, &state);
-        let Some(file) = queue.take_ready(now) else {
+        let Some(upload) = queue.take_ready(now) else {
             continue;
         };
         state.is_processing = true;
@@ -808,7 +809,7 @@ fn run(
                 io.endpoint(),
                 &client,
                 root,
-                &file,
+                &upload.file,
             ),
             &stopping,
             &generation,
@@ -824,25 +825,42 @@ fn run(
             continue;
         }
         if let Some(outcome) = outcome {
+            let retry = outcome
+                .as_ref()
+                .err()
+                .filter(|failure| failure.temporary)
+                .map(|failure| failure.retry_after);
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_secs();
-            let successful = outcome.is_ok();
-            batch.record(successful);
-            state.finish_upload(&file, outcome.map(|_| ()), now, |successful, status| {
-                if !successful {
-                    return Ok(());
-                }
-                io.preferences()
-                    .and_then(|store| {
-                        store.commit_many([
-                            ("last-success", Some(serde_json::json!(now))),
-                            ("account-uploads", Some(serde_json::json!(status.uploads))),
-                        ])
-                    })
-                    .map_err(|_| "Upload succeeded, but its timestamp could not be saved.".into())
-            });
+            if !upload.is_retry() {
+                batch.record(outcome.is_ok());
+            }
+            state.finish_upload(
+                &upload.file,
+                outcome.map(|_| ()).map_err(|failure| failure.message),
+                now,
+                |successful, status| {
+                    if !successful {
+                        return Ok(());
+                    }
+                    io.preferences()
+                        .and_then(|store| {
+                            store.commit_many([
+                                ("last-success", Some(serde_json::json!(now))),
+                                ("account-uploads", Some(serde_json::json!(status.uploads))),
+                            ])
+                        })
+                        .map_err(|_| {
+                            "Upload succeeded, but its timestamp could not be saved.".into()
+                        })
+                },
+            );
+            if let Some(retry_after) = retry {
+                queue.retry(upload, Instant::now(), retry_after);
+                state.pending = queue.len();
+            }
         }
         publish(&io, &shared, &state);
         // Reconcile writes made during the upload and drain ready work without a fixed sleep.
@@ -1142,7 +1160,7 @@ mod tests {
         let mut queue = crate::sync_queue::SyncQueue::default();
         let now = Instant::now();
         queue.manual(prints.into_keys(), now);
-        assert_eq!(queue.take_ready(now), Some(healthy_path));
+        assert_eq!(queue.take_ready(now).unwrap().file, healthy_path);
         std::fs::write(&candidates[1], "fixed collector").unwrap();
         assert_eq!(
             fingerprints(
