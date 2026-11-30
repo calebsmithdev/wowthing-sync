@@ -95,6 +95,9 @@ export function mergeUpdater(fragments, version, repository) {
 }
 function main() {
   const args = process.argv.slice(2); const mode = args.shift() ?? 'verify'
+  if (mode === 'verify' && args.includes('--require-main') && process.env.GITHUB_REF !== 'refs/heads/main') {
+    throw new Error('Release workflow must run from refs/heads/main')
+  }
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
   const version = sourceVersion(readFileSync(join(root, 'apps/desktop/src-tauri/Cargo.toml'), 'utf8'), JSON.parse(readFileSync(join(root, 'apps/desktop/src-tauri/tauri.conf.json'), 'utf8')), readFileSync(join(root, 'Cargo.lock'), 'utf8'))
   verifyVersions(version, { input: process.env.RELEASE_VERSION, tag: process.env.RELEASE_TAG, appVersion: process.env.BUILT_APP_VERSION })

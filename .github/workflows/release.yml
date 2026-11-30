@@ -26,11 +26,11 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22.22.3'
-      - run: node --test scripts/release-metadata.test.mjs
       - id: metadata
-        run: node scripts/release-metadata.mjs verify
+        run: node scripts/release-metadata.mjs verify --require-main
         env:
           RELEASE_VERSION: ${{ inputs.vendor_version }}
+      - run: node --test scripts/release-metadata.test.mjs
 
   checks:
     needs: validate
@@ -40,6 +40,7 @@ jobs:
 
   build:
     needs: [validate, checks]
+    environment: release
     strategy:
       fail-fast: false
       matrix:

@@ -82,6 +82,16 @@ test('workflow DAG, real runner matrix and required-job topology are enforced', 
   requireSuccess(needs, reusable.jobs.complete.needs)
   for (const id of reusable.jobs.complete.needs) assert.throws(() => requireSuccess({ ...needs, [id]: { result: 'skipped' } }, reusable.jobs.complete.needs), new RegExp(id))
 })
+test('release signing jobs use the release environment and require main validation', async () => {
+  const { jobs } = await workflow('release.yml')
+  assert.equal(jobs.validate.steps.find(step => step.id === 'metadata')?.run, 'node scripts/release-metadata.mjs verify --require-main')
+  const signingJobs = Object.entries(jobs).filter(([, job]) => /\bsecrets\s*(?:\.\s*|\[\s*')(?:TAURI_PRIVATE_KEY|APPLE_|WINDOWS_CERTIFICATE)/i.test(JSON.stringify(job)))
+  assert.ok(signingJobs.some(([id]) => id === 'build'))
+  for (const [id, job] of signingJobs) {
+    assert.equal(job.environment, 'release', `${id} must use the release environment`)
+    assert.ok([job.needs].flat().includes('validate'), `${id} must require release validation`)
+  }
+})
 test('release-triggered Pages deploys build the site from the default branch', async () => {
   const pages = await workflow('static-pages.yml')
   assert.ok(Object.hasOwn(pages.on, 'release'))

@@ -101,7 +101,7 @@ than passing as a skip. Do not run these on developer machines or self-hosted ru
 
 Release updater signatures are verified against the committed public key,
 including signed version. Every updater payload must have a signature. Platform
-signing is separate: configure `APPLE_CERTIFICATE`,
+signing is separate. In the `release` environment, configure `APPLE_CERTIFICATE`,
 `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`,
 `APPLE_PASSWORD`, `APPLE_TEAM_ID` for Developer ID/notarization, or
 `WINDOWS_CERTIFICATE` (base64 PFX) and `WINDOWS_CERTIFICATE_PASSWORD` for
@@ -118,6 +118,14 @@ including an empty certificate password when a certificate is present; invalid
 credentials still fail. Without a certificate, the committed ad-hoc identity is
 used, which does not provide Developer ID or notarization.
 
+The signing matrix uses the `release` environment. GitHub still resolves
+repository secrets for environment jobs, so the signing credentials remain
+accessible outside the environment until the owner removes the repository-level
+copies. The workflow's `main` ref check catches an accidental dispatch. The
+environment's deployment branch rule and environment-only secrets enforce the
+restriction even when a branch contains a modified workflow.
+See the [GitHub Actions secrets reference](https://docs.github.com/en/actions/reference/security/secrets).
+
 Reports retain native stdout/stderr, structured results/JUnit, runner/architecture,
 OS/webview/toolchain metadata and current-run owned-app crash records. Browser
 screenshots/traces are retained when available. No environment dump, API keys,
@@ -125,6 +133,22 @@ private signing keys or user preferences are uploaded. Build, command, startup,
 test and job deadlines supervise only processes started by these checks.
 
 ## Manual release checklist
+
+### One-time owner setup
+
+1. In **Settings → Environments**, create or configure `release`. Under
+   **Deployment branches and tags**, choose **Selected branches and tags** and
+   add a **Branch** rule for `main` only. Optionally require reviewers.
+   See [GitHub's environment setup guide](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+2. Add `TAURI_PRIVATE_KEY`, `TAURI_PRIVATE_KEY_PASSWORD` if used, and any configured
+   Apple and Windows signing secrets listed above to the `release` environment.
+3. Delete the repository-level copies of those signing secrets from **Settings →
+   Secrets and variables → Actions**.
+
+### Each release
+
+- Confirm the one-time owner setup is complete and dispatch **Publish Release**
+  from `main`.
 
 Hosted server runners do not prove consumer OS compatibility. Before promotion,
 record app/version/artifact hash and actual results on Windows 10 and Windows 11,
