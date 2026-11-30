@@ -11,11 +11,17 @@ struct UploadPayload<'a> {
 }
 
 pub(crate) fn http_client() -> Result<reqwest::Client, String> {
+    upload_client_builder()
+        .https_only(true)
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+fn upload_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|e| e.to_string())
+        .redirect(reqwest::redirect::Policy::none())
 }
 
 /// Legacy IPC also enters the same queue; it cannot start a concurrent upload.
@@ -144,6 +150,12 @@ pub(crate) async fn submit_addon_data_internal(
             if status.is_success() {
                 // API response bodies may contain user data; do not put them in status/logs.
                 Ok("Sync completed".into())
+            } else if status.is_redirection() {
+                Err(UploadFailure {
+                    message: "WoWthing returned an unexpected redirect.".into(),
+                    temporary: false,
+                    retry_after: None,
+                })
             } else {
                 Err(UploadFailure {
                     message: format!(
@@ -171,6 +183,92 @@ pub(crate) async fn submit_addon_data_internal(
 #[cfg(test)]
 mod retry_tests {
     use super::*;
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+        net::TcpListener,
+    };
+
+    #[tokio::test]
+    async fn upload_redirects_fail_without_following_or_retrying() {
+        let client = upload_client_builder().no_proxy().build().unwrap();
+
+        for status in [301, 302, 307, 308] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let endpoint = format!("http://{}/upload/", listener.local_addr().unwrap());
+            let mut requests = Vec::new();
+
+            let serve = async {
+                loop {
+                    let (stream, _) = listener.accept().await.unwrap();
+                    let mut stream = BufReader::new(stream);
+                    let mut request_line = String::new();
+                    stream.read_line(&mut request_line).await.unwrap();
+                    requests.push(request_line);
+
+                    let mut content_length = 0;
+                    loop {
+                        let mut header = String::new();
+                        assert_ne!(stream.read_line(&mut header).await.unwrap(), 0);
+                        if header == "\r\n" {
+                            break;
+                        }
+                        if let Some(length) =
+                            header.to_ascii_lowercase().strip_prefix("content-length:")
+                        {
+                            content_length = length.trim().parse().unwrap();
+                        }
+                    }
+                    stream
+                        .read_exact(&mut vec![0; content_length])
+                        .await
+                        .unwrap();
+
+                    let reply = if requests.len() == 1 {
+                        format!("HTTP/1.1 {status} Redirect\r\nLocation: /redirect-target\r\nRetry-After: 0\r\n")
+                    } else {
+                        "HTTP/1.1 200 OK\r\n".into()
+                    };
+                    stream
+                        .write_all(
+                            format!("{reply}Content-Length: 0\r\nConnection: close\r\n\r\n")
+                                .as_bytes(),
+                        )
+                        .await
+                        .unwrap();
+                    stream.shutdown().await.unwrap();
+                }
+            };
+            let result = tokio::time::timeout(Duration::from_secs(5), async {
+                tokio::select! {
+                    result = submit_addon_data_internal(&client, &endpoint, "test", "lua") => result,
+                    _ = serve => unreachable!("fixture serves until the upload resolves"),
+                }
+            })
+            .await
+            .expect("upload should resolve against the loopback server");
+
+            assert_eq!(requests, ["POST /upload/ HTTP/1.1\r\n"], "HTTP {status}");
+            assert_eq!(
+                result.unwrap_err(),
+                "WoWthing returned an unexpected redirect.",
+                "HTTP {status}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn production_upload_client_requires_https() {
+        let client = http_client().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}/upload/", listener.local_addr().unwrap());
+        let request = upload_request(&client, &endpoint, "test", "lua").unwrap();
+
+        tokio::select! {
+            result = client.execute(request) => assert!(result.unwrap_err().is_builder()),
+            _ = listener.accept() => panic!("production client connected over HTTP"),
+        }
+    }
+
     #[tokio::test]
     async fn retries_temporary_failures_with_bounded_backoff() {
         let mut attempts = 0;
