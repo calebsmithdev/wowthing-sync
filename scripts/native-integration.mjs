@@ -51,8 +51,11 @@ export async function runFixture(binary, reportDirectory = resolve(root, 'test-r
     const result = await command(binary, ['--autostart'], {
       cwd: temporary,
       env: { ...process.env, WOWTHING_TEST_ROOT: temporary, WOWTHING_TEST_ENDPOINT: `http://127.0.0.1:${server.address().port}/upload/` },
-      timeout: 60_000, label: 'native-integration', reportDirectory: join(reportDirectory, 'process'),
-      onStdout: (bytes) => { stdout += bytes.toString() }, onStderr: (bytes) => { stderr += bytes.toString() },
+      timeout: 60_000,
+      label: 'native-integration',
+      reportDirectory: join(reportDirectory, 'process'),
+      onStdout: (bytes) => { stdout += bytes.toString() },
+      onStderr: (bytes) => { stderr += bytes.toString() },
     })
     const lines = result.stdout.split('\n').filter(line => line.startsWith('INTEGRATION_REPORT '))
     if (lines.length !== 1) throw new Error('missing or duplicate native report')

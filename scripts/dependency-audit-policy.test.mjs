@@ -10,8 +10,11 @@ test('clean audits and completed audits with findings do not block releases', ()
 })
 test('execution failures remain blocking even when partial output reports findings', () => {
   for (const override of [
-    { exitCode: 2 }, { timedOut: true }, { signal: 'SIGTERM' },
-    { processClosed: false }, { treeClosed: false },
+    { exitCode: 2 },
+    { timedOut: true },
+    { signal: 'SIGTERM' },
+    { processClosed: false },
+    { treeClosed: false },
   ]) {
     assert.throws(() => requireCompletedAudit({ ...completed, passed: false, exitCode: 1, ...override }, 15, 'npm'), /did not complete/)
   }

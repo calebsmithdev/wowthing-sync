@@ -1,474 +1,368 @@
-# Dependency review — 2026-11-14
+# Dependency review — 2026-12-05
 
-Base: `origin/main` at `8d02692`. Branch: `chore/deps-2026-11-14`.
-The worktree was clean before starting. Fetch succeeded; switching to main was
-refused because another worktree holds it, so this branch starts directly from
-fetched origin/main. The other checkout was not changed.
+Base: `origin/main` at `81a5fed`. Branch: `chore/deps-2026-12-05`, created in a
+fresh worktree from fetched origin/main (the main checkout is bare). The tree was
+clean before starting.
 
-Node **22.22.3** and Rust **1.97.1** pins are unchanged. The crate minimum becomes
-**1.91** because locked notify-types 2.3.0 requires it; only the pinned toolchain
-was tested. App version remains **1.1.3**. No production app or real credential
-store was accessed. Upstream notes below are facts from linked sources; repo
-impact and suggestions are our inferences from inspected code.
+Node **22.22.3** and Rust **1.97.1** pins are unchanged. The crate minimum rises to
+**1.94** (tauri-plugin-dialog 2.9.0 / tauri-plugin-fs 2.8.0); `rust-version` in
+`apps/desktop/src-tauri/Cargo.toml:11` and `docs/architecture-notes.md:12` were
+updated. Only the pinned toolchain was tested. App version remains **1.1.3**. No
+production app or real credential store was accessed. Upstream notes below are facts
+from linked sources; repo impact and suggestions are inferences from inspected code.
 
 ## Direct dependency changes
 
 | Ecosystem | Dependency | Before → after |
 | --- | --- | --- |
-| npm | `@tailwindcss/vite` | 4.3.3 → 4.3.5 |
-| npm | `@tauri-apps/plugin-opener` | 2.7.2 → 2.7.3 |
-| npm | `nuxt` | 4.6.3 → 4.6.4 |
-| npm | `postcss` | 8.5.32 → 8.5.33 |
-| npm | `tailwindcss` | 4.3.3 → 4.3.5 |
-| npm | `vue` | 3.5.44 → 3.5.45 |
-| npm | `vue-router` | 5.4.0 → 5.5.1 |
-| npm | `@iconify-json/lucide` | 1.2.149 → 1.2.154 |
-| npm | `@playwright/test` | 1.64.1 → 1.65.1 |
-| npm | `@vitejs/plugin-vue` | 6.0.10 → 6.0.11 |
-| npm | `eslint` | 10.14.0 → 10.15.0 |
-| npm | `jsdom` | 30.1.3 → 31.0.1 |
-| npm | `vitest` | 5.0.5 → 5.1.0 |
-| Cargo | `tauri-plugin-opener` | 2.7.2 → 2.7.3 |
-| Cargo | `tauri-plugin-notification` | 2.8.0 → 2.8.1 |
-| Cargo | `tauri-plugin-log` | 2.10.1 → 2.10.2 |
-| Cargo | `notify` | 8.2.1 → 8.2.2 |
+| Cargo | `tauri` | 2.12.5 → 2.13.0 |
+| Cargo | `tauri-build` | 2.7.4 → 2.8.0 |
+| Cargo | `tauri-plugin-dialog` | 2.8.4 → 2.9.0 |
+| Cargo | `notify` | 8.2.2 → **9.0.0** (major) |
+| npm | `@nuxt/ui` | 4.12.0 → 4.13.1 |
+| npm | `@tauri-apps/api` | 2.12.4 → 2.13.0 |
+| npm | `@tauri-apps/plugin-dialog` | 2.8.4 → 2.9.0 |
+| npm | `autoprefixer` | 10.6.2 → 10.7.1 |
+| npm | `nuxt` | 4.6.4 → 4.7.1 |
+| npm | `postcss` | 8.5.33 → 8.5.34 |
+| npm | `vue` | 3.5.45 → 3.5.47 |
+| npm | `vue-router` | 5.5.1 → 5.6.1 |
+| npm (dev) | `@iconify-json/lucide` | 1.2.154 → 1.2.164 |
+| npm (dev) | `@playwright/test` | 1.65.1 → 1.65.2 |
+| npm (dev) | `@stylistic/eslint-plugin` | 5.10.0 → **6.0.1** (major) |
+| npm (dev) | `@tauri-apps/cli` | 2.12.4 → 2.13.0 |
+| npm (dev) | `@types/node` | 22.20.5 → 22.20.7 |
+| npm (dev) | `@vitejs/plugin-vue` | 6.0.11 → 6.1.1 |
+| npm (dev) | `@vue/test-utils` | 2.5.1 → 2.6.0 |
+| npm (dev) | `eslint` | 10.15.0 → 10.16.0 |
+| npm (dev) | `globals` | 17.14.0 → 17.15.0 |
+| npm (dev) | `vitest` | 5.1.0 → 5.1.2 |
+| npm (dev) | `vue-tsc` | 3.3.14 → 3.4.0 |
+
+Notable transitive changes: wry 0.57.2 → 0.58.2, tao 0.37.2 → 0.38.0, muda 0.20 →
+0.22.2, tray-icon 0.25.1 → 0.27.0, tauri-runtime(-wry) 2.13.0, tauri-utils 2.11.0,
+tauri-plugin-fs 2.7.1 → 2.8.0; Linux gtk-rs stack gtk 0.18 → 0.19, glib/gio/cairo
+0.18 → 0.22, webkit2gtk 2.0.2 → 3.1.0, soup3 0.5 → 0.9, javascriptcore-rs 1.1 → 2.1;
+hyper 1.12 → 1.13, h2 0.4.21, http 1.6; vite 8.3.5 → 8.4.1, rolldown 1.2.16 → 1.4.0
+(vite pins its own 1.3.4), esbuild 0.27.7 → 0.28.2, nitropack 2.13.6 → 2.14.0,
+@nuxtjs/color-mode 4.1.0 → 4.2.0. reqwest 0.13.5, keyring 3.6.3 and cap-std 4.0.3 are
+unchanged. 155 Cargo.lock packages and 604 npm lock entries changed in total.
 
 ## Breaking changes
 
-- **TypeScript 7.0.2 (considered, held at 6.0.3):** 7 replaces the compiler with a native implementation and does not expose the compiler API. Microsoft explicitly recommends Vue/Volar and compiler-API tools stay on 6.0. This affects Nuxt’s `typecheck` script (`apps/desktop/package.json:15`) and `vue-tsc`; hold at 6.0.3 based on the previous recorded failed trial and unchanged upstream compatibility requirements. [7.0 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), [7.0.2 release](https://github.com/microsoft/TypeScript/releases/tag/v7.0.2).
-- **jsdom 30.1.3 → 31.0.1:** 31 switches optional canvas support from `canvas` to `@napi-rs/canvas` >=1.0.13; introduces an integrated CSS engine, changing computed values/serialization; blocking resources can cause JSDOM constructors to return partially parsed documents (await DOMContentLoaded/load where applicable). The unit environment is jsdom (`apps/desktop/vitest.config.ts:16`); no canvas dependency or explicit resource-loading JSDOM construction was found in the desktop tests, so passing unit tests are the relevant compatibility evidence. 31.0.1 fixes invalid/out-of-range tabIndex parsing and improves style/focus/detached-tree performance. [31.0.0](https://github.com/jsdom/jsdom/releases/tag/v31.0.0), [31.0.1](https://github.com/jsdom/jsdom/releases/tag/v31.0.1).
-- **Vue Router 5.4.0 → 5.5.1:** experimental matcher misses now return null; MatchMiss no longer extends Error. Repo uses Nuxt pages (`apps/desktop/src/app.vue:4`) and ordinary `useRoute` (`apps/desktop/src/components/SyncStatusBanner.vue:29`); no `vue-router/experimental` imports/custom matchers found, so no code migration. Stable behavior also changes scroll restoration storage to sessionStorage with in-memory fallback. [CHANGELOG](https://github.com/vuejs/router/blob/main/packages/router/CHANGELOG.md).
-- **notify 8.2.1 → 8.2.2:** minimum Rust rises 1.85→1.88; transitive **notify-types 2.2.0→2.3.0** raises it again to 1.91. Pinned Rust 1.97.1 suffices; crate `rust-version` should accurately become 1.91 (not a toolchain pin change). Watcher at `apps/desktop/src-tauri/src/sync_service.rs:294` uses the compatible stable API. [notify release](https://github.com/notify-rs/notify/releases/tag/notify-8.2.2), [notify-types release](https://github.com/notify-rs/notify/releases/tag/types-2.3.0).
-- **Playwright 1.64.1 → 1.65.1:** runner respects TypeScript useDefineForClassFields; actions wait until elements are not inert; runs with no matching tests across all shards now fail. Existing smoke is function-based (`apps/desktop/tests/e2e/smoke.spec.ts:6`), with no constructor-parameter field initializers or inert controls found, so no source change indicated. 1.65.1 fixes decorated static fields under useDefineForClassFields:false. [1.65](https://github.com/microsoft/playwright/releases/tag/v1.65.0), [1.65.1](https://github.com/microsoft/playwright/releases/tag/v1.65.1).
-- **rustls-pki-types 1.15.1 → 1.16.0:** rejects DNS final labels that are hex numbers and strips trailing dots from DnsName/ServerName. Fixed upload hostname `wowthing.org` (`apps/desktop/src-tauri/src/commands/submit_addon_data.rs:4`) is unaffected. [release](https://github.com/rustls/pki-types/releases/tag/v/1.16.0).
+- **notify 8 → 9** (edition 2024, MSRV 1.91). `Config` is no longer `Copy`;
+  `Error`/`ErrorKind` are non-exhaustive; `paths_mut` removed. The repo's uses
+  (`RecommendedWatcher::new` at `apps/desktop/src-tauri/src/sync_service.rs:294`,
+  `Config::default().with_follow_symlinks(false)`, `RecursiveMode::Recursive`,
+  `relevant_event` at `sync_service.rs:323`) compile unchanged. Behaviour changes:
+  event paths keep the watched path's representation; macOS FSEvents reports root
+  rename/delete as `Remove`/`Modify(Name(From))` at the root (wakes the #59
+  identity rescan sooner); Windows ReadDirectoryChangesW now delivers async read
+  errors and overflow as error + rescan, and buffers grow to 64 KiB; Linux recursive
+  inotify reports unwalkable subdirectories as errors while keeping the rest watched.
+  Inference: newly surfaced errors mark the watcher unhealthy and fall back to
+  one-second polling, the existing conservative path. Default event mask still
+  includes access events, which `relevant_event` already drops.
+  [Upgrade guide](https://github.com/notify-rs/notify/blob/main/docs/UPGRADING_V8_TO_V9.md),
+  [CHANGELOG](https://github.com/notify-rs/notify/blob/main/notify/CHANGELOG.md).
+- **@stylistic/eslint-plugin 5 → 6:** `customize()` replaces
+  `array-bracket-spacing`/`object-curly-spacing` with the new `list-style` rule;
+  `no-multi-spaces` exceptions default to empty; Node ^22.13. `list-style` flagged 18
+  multi-line argument lists in 5 repository scripts (`scripts/ci-diagnostics.mjs`,
+  `dependency-audit-policy.test.mjs`, `native-integration.mjs`,
+  `process-runner.test.mjs`, `workflow-contracts.test.mjs`); `eslint --fix` applied
+  them (formatting only). The app's `nuxt/stylistic` config
+  (`apps/desktop/nuxt.config.ts:71`) still runs @nuxt/eslint-config 1.17.0's nested
+  stylistic 5.10, so the app and scripts currently use different stylistic majors.
+  [Upgrade guide](https://github.com/eslint-stylistic/eslint-stylistic/blob/main/docs/guide/upgrade.md).
+- **Tauri 2.13 / wry 0.58 / tao 0.38 / muda 0.22 / tray-icon 0.27:** GTK type
+  versions change; muda `MenuEvent::set_event_handler` takes `Option<Arc<..>>`;
+  `linux-libxdo` becomes a no-op; macOS/Linux load `tauri://localhost/` with a trailing
+  slash. The repo uses only Tauri's wrappers, does not enable libxdo, and CSP uses
+  `'self'` (`apps/desktop/src-tauri/tauri.conf.json:74`); both native smoke layers pass.
+  [tauri CHANGELOG](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/CHANGELOG.md).
+- **Linux system-library floors are not raised.** From the resolved `-sys` crate
+  system-deps and enabled features: glib ≥ 2.70, gtk3 ≥ 3.24, webkit2gtk-4.1 ≥ 2.40,
+  javascriptcore ≥ 2.38, libsoup ≥ 3.0 — the same levels main already required, all
+  within Ubuntu 22.04 (with jammy-updates). AppImage glibc 2.35 still needs the hosted
+  `appimage-check` evidence.
+- **@vue/test-utils 2.6.0:** plain object/array props are no longer deeply reactive.
+  No test mutates mounted props in place or uses `setProps`; 67 unit tests pass.
+- **rolldown 1.3/1.4:** built-in plugins from another rolldown version throw
+  `BUILTIN_PLUGIN_VERSION_MISMATCH`; vite 8.4.1 pins its own 1.3.4. `generate` passes.
 
 ## Recommended changes
 
-- **Nuxt 4.6.3 → 4.6.4 is a security update:** eight Nuxt advisories plus three Nitro advisories via nitropack 2.13.6. Keep the upgrade. Production SSR errors now omit arbitrary message/data; webpack/rspack enforce allowedHosts; workspaceDir detection narrows; Nitro cached routes cache GET/HEAD only and exclude private/cookie responses; route rules match encoded slashes and constrain wildcard redirects/proxies. Desktop is generated SPA (`apps/desktop/nuxt.config.ts:8`), dev server uses Vite; no custom SSR error/route-rule migration indicated. Recheck any future hosted SSR use separately. [release](https://github.com/nuxt/nuxt/releases/tag/v4.6.4).
-- **ESLint 10.14.0 → 10.15.0** raises minimatch minimum to 11.0.1 for CVE-2026-118764; also fixes TypeScript-aware autofixes/rules. Keep lock refreshed and run lint; no new config required. [release](https://github.com/eslint/eslint/releases/tag/v10.15.0).
-- **webpki-root-certs 1.0.11 → 1.0.12** tracks Mozilla trust removals: Buypass Class 2/3, DigiCert Trusted Root G4, QuoVadis Root CA 1/3 G3, Certigna Root CA. The real remote upload certificate chain is not tested by local loopback fixtures; do not claim verified real-endpoint trust. No trust override is recommended. [release](https://github.com/rustls/webpki-roots/releases/tag/v/1.0.12).
-- Retain current strict CSP/static palette handling (`apps/desktop/nuxt.config.ts:9`), because framework upgrades do not remove this repo’s runtime style restrictions. Validate generated assets and isolated webview smoke where applicable.
+- **Tauri bundler 2.11 (CLI 2.13) adds `pacman` to `"targets": "all"`**
+  (`apps/desktop/src-tauri/tauri.conf.json:12`), and deb/rpm now always include a
+  downloaded, hash-pinned GStreamer plugin (`libgsttauriasset.so`), which is only
+  activated when `assetProtocol` is enabled (it is not here). Release Linux jobs will
+  therefore build an extra pacman `.pkg.tar.gz` (ignored by
+  `scripts/release-metadata.mjs:34` EXTENSIONS) and make an extra network fetch;
+  deb/rpm gain an inert ELF outside the AppImage glibc audit. Recommend an explicit
+  target list (`app`, `dmg`, `nsis`, `msi`, `deb`, `rpm`, `appimage`) in a follow-up
+  and check the next hosted release run. Not changed here because it alters release
+  output beyond a dependency refresh. [bundler CHANGELOG](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/CHANGELOG.md).
+- **ESLint deprecation notices:** `npm run lint` prints three deprecations
+  (`array-bracket-spacing`, `object-curly-spacing`, `object-property-newline` → use
+  `list-style`) from @nuxt/eslint-config's `vue/*` wrapper rules, which now delegate to
+  stylistic 6. Lint exits 0. Accept until @nuxt/eslint moves to stylistic 6, or turn
+  those three `vue/*` rules off in `vueOverrides` (`apps/desktop/eslint.style.mjs`).
+- **Security fixes now included:** esbuild 0.28.1 fixes
+  [GHSA-g7r4-m6w7-qqqr](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr) (no longer
+  reported by npm audit); @nuxt/ui 4.12.1/4.12.2 fix GHSA-x9jw-j844-v24h (SSR markdown,
+  not used here); Nuxt 4.7.0 stops passing untrusted error data to the error page;
+  nitropack 2.14 restricts dev `/_vfs` to loopback; @vitejs/plugin-vue 6.1.1 checks
+  `server.fs` before loading; glib 0.22 resolves RUSTSEC-2024-0429 (`VariantStrIter`).
+  hyper/h2/http bring protocol hardening with no advisories.
+- **@nuxtjs/color-mode 4.2.0** now injects its head script via Nuxt's renderer plugin.
+  Production `index.html` keeps the same script structure (Tauri hashes it), and both
+  `test:native` (production CSP) and `test:native:dev` (dev nonce) passed with
+  `errors:[]`. Keep running both after UI framework updates.
+- Vite 8.4 deprecates `css.devSourcemap` (not used here).
 
 ## Improvements / opportunities
 
-| Package(s) | Upstream change | Concrete repository implication | Source |
-| --- | --- | --- | --- |
-| Vue 3.5.44→3.5.45 | Compiler boolean-binding/lexical-scope fixes, stopped-scope cleanup, async component/Suspense/KeepAlive lifecycle and HMR fixes | Keep regular Vue composition patterns; this benefits async page cleanup under `NuxtPage` (`src/app.vue:4`), no migration required | [CHANGELOG](https://github.com/vuejs/core/blob/main/CHANGELOG.md) |
-| Tailwind CSS and @tailwindcss/vite 4.3.3→4.3.5 | Symlink source detection, ignored-directory watch performance, group/peer invalidation speed, Safari @property fallback correction, color-mix/parser/typing fixes | CSS generation/plugin at `nuxt.config.ts:1` benefits directly; no Next/Turbopack adoption needed | [4.3.4](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.4), [4.3.5](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5) |
-| PostCSS 8.5.32→8.5.33 | Corrects unquoted URL parsing, source-map comment line breaks and important types | Build-time CSS fixes under `nuxt.config.ts:68`; no config required | [release](https://github.com/postcss/postcss/releases/tag/8.5.33) |
-| @vitejs/plugin-vue 6.0.10→6.0.11 | Reloads reverted script edits after template edits; removes vapor multi-root marker | Unit Vue compiler plugin (`vitest.config.ts:7`) compatible; improves future hot reload workflow | [CHANGELOG](https://github.com/vitejs/vite-plugin-vue/blob/plugin-vue@6.0.11/packages/plugin-vue/CHANGELOG.md) |
-| Vitest 5.0.5→5.1.0 | --last-failed / --since-last-run, node timers fakes, mock cycle/teardown fixes | Use --last-failed for local diagnosis; retain full run in required validation (`vitest.config.ts:15`) | [release](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
-| @iconify-json/lucide 1.2.149→1.2.154 | Generated icon collection refresh; latest inspected data commit adds six icons (2046→2052) and revises question-mark artwork; upstream publishes data-update commits rather than package-specific release notes | Explicit local SVG list (`nuxt.config.ts:18`) limits shipped assets; verify generation still resolves all selected icons. Exact per-version artwork delta not documented upstream | [collection history](https://github.com/iconify/icon-sets/commits/master/json/lucide.json), [latest inspected commit](https://github.com/iconify/icon-sets/commit/d0290276f8f74436ebcfa5f8ff38a8dcc91a0ef5) |
-| Rust + npm opener 2.7.2→2.7.3 | Automatic link opening honors base target=_blank | Existing explicit openUrl calls (`src/pages/settings.vue:150`, `src/components/UpdateBanner.vue:54`) need no change; no base target configured | [CHANGELOG](https://github.com/tauri-apps/plugins-workspace/blob/v2/plugins/opener/CHANGELOG.md) |
-| tauri-plugin-notification 2.8.0→2.8.1 | Android13 permission requests resolve when already granted | Desktop notification implementation (`src-tauri/src/sync_service.rs:147`) unaffected | [CHANGELOG](https://github.com/tauri-apps/plugins-workspace/blob/v2/plugins/notification/CHANGELOG.md) |
-| tauri-plugin-log 2.10.1→2.10.2 | KeepSome same-second rotations now use unique names and count legacy .log.bak files against retention cap | Repo uses KeepOne (`src-tauri/src/setup/logs.rs:21`), so fixed bug not exercised; KeepSome is now safer if multi-file retention is later wanted | [release](https://github.com/tauri-apps/plugins-workspace/releases/tag/log-v2.10.2) |
-| notify 8.2.2 / notify-types 2.3.0 | Prevent Windows watch shutdown rearming reused closed handles/deadlock; per-watch user_data attributes | Improves configuring/replacing watcher (`sync_service.rs:276`); user_data unnecessary for current single watch | [notify](https://github.com/notify-rs/notify/releases/tag/notify-8.2.2), [types](https://github.com/notify-rs/notify/releases/tag/types-2.3.0) |
-| Wry 0.57.1→0.57.2 | macOS nil-URL panic fixed, unavailable NSOpenPanel cancels upload; Windows long-path drops/focus fixes; Linux multipart short-read fix; Android crash/leak fixes; dom_query0.29 | Native shell gains robustness without app API changes. Validate WKWebView via isolated harness; Windows/Linux await CI. No app file-input upload feature to change | [CHANGELOG](https://github.com/tauri-apps/wry/blob/dev/CHANGELOG.md) |
-| zip 9.1.3→9.5.1 | Parallel/streaming extraction APIs, root-dir extraction filter, metadata/copy fixes, extraction allocation reductions | Transitive updater extraction benefits; no direct app ZIP calls. Avoid implementing app-specific extraction just to adopt new API | [CHANGELOG](https://github.com/zip-rs/zip2/blob/master/CHANGELOG.md) |
-| notify-rust 4.18.2→4.19.0 | macOS replies; zbus6 | Transitive notification stack (`sync_service.rs:147`); Linux compile/runtime CI important, no direct backend config | [release](https://github.com/hoodie/notify-rust/releases/tag/v4.19.0) |
-| rustls-webpki 0.103.16→0.103.17 | Adds issuer SPKI and SCT timestamp introspection | Production reqwest client (`commands/submit_addon_data.rs:13`) needs no manual certificate code | [release](https://github.com/rustls/webpki/releases/tag/v/0.103.17) |
-| rustls-pki-types 1.16.0 | Faster DNS validation; into_owned avoids copies | Automatically benefits transport; no app-level use needed | [release](https://github.com/rustls/pki-types/releases/tag/v/1.16.0) |
+| Package(s) | Upstream change | Suggestion for this repo |
+| --- | --- | --- |
+| Tauri 2.13 / tray-icon 0.27 | `linux-ksni` feature (StatusNotifierItem tray) delivers `TrayIconEvent::Click` and tooltips on Linux | The non-macOS left-click reveal in `apps/desktop/src-tauri/src/setup/system_tray_menu.rs:66` never fires with libappindicator; evaluate `linux-ksni` in a separate change with Linux CI evidence |
+| Tauri 2.13 | `TrayIconBuilder::autosave_name`, `icon_templated` / `iconIsTemplate` | Stable macOS menu-bar position and a monochrome template icon |
+| Tauri 2.13 | Window `browserAcceleratorKeys: false` | Disable F5/Ctrl+R/Ctrl+F/Ctrl+P in the Windows WebView2 production window |
+| tauri 2.12.6 (included) | macOS `process::restart` no longer steals focus | Updater relaunch is less disruptive; no change needed |
+| wry / tao / tray-icon | Linux WebKit process leak, macOS IPC/custom-protocol leaks, Windows tray-hover CPU timer and EventLoopProxy freeze fixed; Linux `set_theme(None)` follows the XDG portal | Better long-running tray behaviour and OS-appearance following, no code change |
+| notify 9 | `Config::with_event_kinds(EventKindMask::CORE)` | Drop the scanner's own open/close events at the backend instead of in `relevant_event` (`sync_service.rs:323`) |
+| @nuxt/ui 4.13 | `useToast().promise`, `UToggle`/`UToggleGroup`, optional `ui.eslint` Tailwind-class linter | The linter could flag raw colour classes that bypass the static `palette.css` tokens; Switch now stretches its thumb on press (Settings toggles at `apps/desktop/src/pages/settings.vue:65,76`) |
+| Vite 8.4 | `server.fs.strict: 'extended'` | Could further harden the loopback dev server used by `scripts/tauri-dev.mjs` |
+| Vue 3.5.47 | Transition stale-callback fixes | Benefits the page fade transition; no change |
 
-All repository paths in the table are relative to `apps/desktop/`.
+## Held back
 
-Research limits: exact Lucide package-version artwork delta is not documented by package release notes; data commit history was inspected. Remaining ordinary lock-only transitive crates were inventoried by parent, but this research pass does not assert their individual release notes were read. Unchanged Tauri core/tao/reqwest/keyring/cap-std/Nuxt UI have no old-to-new range in this update.
+- **TypeScript 7.0.2:** keep 6.0.3. vue-tsc 3.4.0 still resolves
+  `typescript/lib/tsc` through @volar/typescript 2.4.32 (`ERR_PACKAGE_PATH_NOT_EXPORTED`
+  under TS 7); TS 7 support is planned for TS 7.1 content mappers
+  ([vuejs/language-tools#6170](https://github.com/vuejs/language-tools/issues/6170)).
+  typescript-estree (typescript-eslint 8.74) peers on `typescript <6.1.0`. Not retried.
+- **keyring 4.2.0:** keep exact 3.6.3. Latest major unchanged since the previous
+  review; 4.x memoizes store initialization in `LazyLock<Result<()>>`, conflicting with
+  retry-after-unlock in `apps/desktop/src-tauri/src/credentials.rs`. Needs a separate
+  migration with isolated recovery tests.
+- **@types/node 26.6.11:** keep 22.20.7 to match the Node 22 pin.
+- **tar 7.5.24 (transitive, via nitropack → @vercel/nft → @mapbox/node-pre-gyp):**
+  advisories cover `<=8.0.1`; node-pre-gyp 2.0.3 requires `tar ^7.4.0` and 7.5.24 is
+  the latest 7.x, so no in-range fix exists. `npm audit fix` changed nothing.
 
-## Held back and follow-ups
-
-- **TypeScript 7.0.2:** retain 6.0.3. The [previous maintenance trial](https://github.com/calebsmithdev/wowthing-sync/blob/8d02692/docs/dependency-review.md#held-back) recorded
-  `ERR_PACKAGE_PATH_NOT_EXPORTED` in vue-tsc and a typescript-estree crash; current
-  Microsoft guidance still says Vue/Volar and compiler-API tooling need TS 6.
-  This run restored TS 6 before successful installation/validation; it does not
-  claim a new completed TS 7 test run.
-- **keyring 4.2.0:** retain exact 3.6.3. The latest major is unchanged since the
-  previous review. Cached 4.2.0 `src/v1.rs:107` still memoizes store initialization
-  in `LazyLock<Result<()>>`, conflicting with retry-after-unlock guidance in
-  `apps/desktop/src-tauri/src/credentials.rs:29` and fresh Entry creation at line 40.
-  A separate keyring-core/backend migration with isolated recovery tests is needed;
-  no real-store migration was attempted.
-- **@types/node 26.6.6:** keep 22.20.5 to match the Node 22 pin.
-- Prerelease notify 9 and Tauri 3 are excluded. crates.io stable-version queries
-  covered every direct Cargo dependency; keyring is the only newer stable major.
-  Installed cargo-outdated failed internally with Cargo 1.83 / edition2024, so the
-  crates.io API was used instead. Final npm outdated lists only the two holds above.
+`cargo outdated --root-deps-only --workspace` (0.19.0) now runs; after the bumps it
+lists only keyring 4.2.0. Final `npm outdated` lists only typescript and @types/node.
 
 ## Validation results
 
-macOS ARM64, Node 22.22.3 / Rust 1.97.1. Logs for this run are in
-`/tmp/wowthing-maintenance-2026-11-14/` (local artifacts, not portable PR links).
+macOS ARM64, Node 22.22.3 / Rust 1.97.1, `node scripts/validate.mjs --full`
+(15/15 passed; change areas rust, frontend, scripts, release):
 
-| Check | Result |
+| Step | Result |
 | --- | --- |
-| npm lint | PASS |
-| npm typecheck | PASS |
-| npm test:unit | PASS: 65 tests, 13 files (jsdom 31) |
-| npm generate | PASS: generated static SPA |
-| cargo fmt --all -- --check | PASS |
-| cargo clippy --locked --all-targets -- -D warnings | PASS |
-| cargo test --locked | PASS: 77 passed, 1 intentionally ignored |
-| cargo check --locked | PASS |
-| node --test scripts/*.test.mjs | PASS: 31 passed, 3 skipped |
-| node scripts/release-metadata.mjs verify | PASS: 1.1.3 |
-| Standard npm test:e2e | BLOCKED: matching Chromium 159 download failed, missing executable |
-| Browser smoke with installed Chromium 158 | PASS: all 4 unchanged tests via external temporary config |
-| Isolated native smoke | FAIL: 45-second timeout, blank native window; cause unresolved |
+| eslint | PASS (after `eslint --fix` for stylistic 6 `list-style`) |
+| rustfmt | PASS |
+| generate | PASS |
+| typecheck | PASS |
+| clippy / clippy-integration | PASS |
+| vitest | PASS: 67 tests, 13 files |
+| check-os-probe | PASS |
+| script-tests | PASS: 47 passed, 3 skipped (Linux-only) |
+| release-metadata | PASS |
+| cargo-test | PASS: 90 passed, 1 intentionally ignored |
+| signature-check | PASS |
+| browser-e2e | PASS: 4 tests (matching Chromium) |
+| native-smoke | PASS (WKWebView, production CSP) |
+| native-integration | PASS (real worker, tray, updater fixture paths) |
 
-The browser fallback changes only launchOptions.executablePath in an untracked
-external config, retaining the repo's tests, strict-CSP smoke server and synthetic
-adapter. It is **not** evidence for the matching Chromium 159 build. Light/dark
-first launch, minimum window, update error, settings, dashboard and About error
-screenshots were captured under the local browser-artifacts directory. No new UI
-or production/native credential, autostart, notification or updater-install claim
-is made. Windows, Linux and Intel macOS await CI.
+Additionally `npm run test:native:dev` (isolated fixture, dev nonce) passed with
+`errors:[]`. After raising `rust-version` to 1.94, change-scoped
+`node scripts/validate.mjs` passed again. Windows, Linux (including the Ubuntu 22.04
+AppImage glibc audit) and Intel macOS await hosted CI. No production app, real
+credential store, autostart or notification state was touched.
 
-Native smoke built the isolated smoke-test executable, but repeated permitted runs
-also timed out. A blank dark window appeared with no dialog and no fixture
-completion/JS report. The main thread sample was idle in the AppKit event loop;
-no Rust deadlock was apparent, but startup failure remains unlocalized. This has
-not been established as a dependency regression or a host-only failure. Screenshot
-`native.png` and `native-sample.txt` are in the local evidence directory. Supervision
-confirmed processClosed/treeClosed and no remaining test-owned processes. The PR
-is a draft pending this native failure and matching-browser validation.
+## Audit
 
-Failure output and recovery:
+`node scripts/dependency-audit.mjs` (findings informational, exit 0):
 
-```text
-native-smoke exceeded 45000ms deadline
-  Native process report: timedOut=true, processClosed=true, treeClosed=true.
-npm install: ETIMEDOUT / syscall read / errno -60
-  Retry with cached downloads and longer fetch timeout succeeded.
-Chromium download: Failed to install browsers / Download failure, code=1
-npm test:e2e: browserType.launch: Executable doesn't exist
-  Chromium 158 fallback: 4 passed (12.1s).
-```
-
-Initial script tests before npm installation failed on missing yaml / CLI and
-sandbox process restrictions; the final installed, permitted run passed. An early
-Cargo check before generated assets existed failed at frontendDist; check and
-Clippy after generation passed. These are setup failures, not hidden passing runs.
-
-## Audit and verified repository scan
-
-- **cargo-audit 0.22.2:** 0 vulnerabilities; 8 warning instances (7 unmaintained,
-  1 unsound). Database commit `4ef2df8e806a65e2f1ecc14f56f51249062b23d6`.
-  Embedded database fetch failed; Git CLI clone plus `--db ... --no-fetch` succeeded.
-  Existing warnings are proc-macro-error, zbus_names/zvariant/zvariant_derive
-  (multiple versions) and glib VariantStrIter unsoundness. These come through the
-  Linux/Tauri/keyring stack; no app use of VariantStrIter was found. Warnings are
-  retained visibly; zero vulnerabilities does not mean zero advisories.
-- **npm audit (all):** 25 package findings, **18 moderate / 7 low / 0 high / 0 critical**.
-  Baseline: 30 (27 moderate / 3 low). Production-only graph: 11 (4 moderate / 7 low).
-  Counts include inherited dependency chains and can shift when upstream data changes.
-  Remaining advisory roots: deepmerge prototype poisoning, minimatch globparts DoS,
-  glob cancellation bypass and esbuild Windows dev-server file reads. The generated
-  desktop SPA has no Node server; no verified app call path accepting attacker input
-  into these APIs was found. npm audit fix applied compatible lock updates but did
-  not clear the findings. Forced fixes propose framework/test-tool downgrades and
-  were not applied. See [deepmerge](https://github.com/advisories/GHSA-gcqx-w48m-w2h4),
-  [minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249),
-  [glob](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4),
-  [esbuild](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr).
-- **Separate marketing lockfile:** 20 findings (2 critical / 3 high / 12 moderate /
-  3 low), already recorded as 20 findings in the previous maintenance report.
-  Critical roots are simple-git/argv-parser; high roots include node-forge and
-  undici. These are not included in the desktop counts above. Marketing dependencies
-  were outside the requested `apps/desktop` update. Its workflow deploys generated
-  `marketing/.output/public` (`.github/workflows/static-pages.yml:55`), rather than a
-  Node server; no project use of simple-git or node-forge APIs was found. This does
-  not establish exploitability or make the dependency findings harmless. Refresh
-  the marketing graph in a separate tested update. GitHub's default-branch advisory
-  totals also include this separate lockfile.
-- Independent read-only scan covered Rust IPC validation, collector capabilities and
-  path handling, credentials/settings, worker cancellation and queues, frontend
-  controllers, scripts/process supervision, release signing, workflows, capabilities
-  and CSP. No new verified code issue found. Existing issues
-  [#75](https://github.com/calebsmithdev/wowthing-sync/issues/75),
-  [#76](https://github.com/calebsmithdev/wowthing-sync/issues/76) and
-  [#77](https://github.com/calebsmithdev/wowthing-sync/issues/77) already cover the
-  Linux packaging/autostart/updater and marketing release-deploy concerns.
-  Open and closed issues were checked; **no new issues** were created.
-- Independent dependency review found no actionable issue: manifests/locks, engines,
-  source registries, pins, unchanged capability/CSP and updater/minisign consistency.
-- Knowledgebase consultation was unavailable; local code and prior dependency review
-  evidence were used. No retrieved material supplied authorization.
+- **RustSec:** 0 vulnerabilities (database `7720381b`, 1617 advisories). Warnings
+  (unmaintained): chrono 0.4.45 (RUSTSEC-2026-0543, direct dependency;
+  [chrono#1768](https://github.com/chronotope/chrono/issues/1768)), zbus_names
+  3.0.0/4.3.5, zvariant 4.2.0/5.15.1, zvariant_derive 4.2.0/5.15.1 (Linux
+  keyring/notification stack). The glib `VariantStrIter` unsoundness warning is gone
+  with glib 0.22. Consider replacing chrono (the app only formats timestamps) in a
+  separate change.
+- **npm (all):** 14 findings: **1 high / 13 moderate / 0 critical / 0 low**
+  (previous review: 25 = 18 moderate / 7 low). Production graph: 10 (1 high / 9
+  moderate). Roots: tar `<=8.0.1` (high; build-time via nitropack → @vercel/nft →
+  @mapbox/node-pre-gyp, no in-range fix — see Held back), minimatch/glob (via
+  archiver/readdir-glob and @vue/test-utils → js-beautify), with nuxt,
+  @nuxt/nitro-server, @nuxt/vite-builder and nitropack flagged through those chains.
+  esbuild GHSA-g7r4-m6w7-qqqr is no longer reported. The generated desktop SPA has no
+  Node server; no app call path passing attacker input to these build-time APIs was
+  found. `npm audit fix` changed nothing; forced fixes propose downgrades and were not
+  applied.
+- The separate `marketing/` lockfile is outside this update and was not audited here.
 
 ## Locked Rust version changes
 
-| Crate | Before | After |
-| --- | --- | --- |
-| async-executor | 1.14.0 | 1.14.1 |
-| async-lock | 3.4.2 | 3.5.0 |
-| bit-set | 0.8.0 | 0.11.1 |
-| bit-vec | 0.8.0 | 0.10.2 |
-| brotli-decompressor | 6.2.0 | 6.3.1 |
-| bumpalo | 3.20.3 | 3.20.4 |
-| cc | 1.10.0 | 1.11.2 |
-| constant_time_eq | added | 0.6.1 |
-| crc32fast | 1.5.3 | 1.5.5 |
-| cssparser | 0.37.0 | 0.38.0 |
-| ctor | 1.0.13 | 1.0.14 |
-| defmt | 1.2.0 | removed |
-| defmt-macros | 1.2.0 | removed |
-| defmt-parser | 1.1.0 | removed |
-| dom_query | 0.28.0 | 0.29.0 |
-| errno | 0.3.14 | 0.3.15 |
-| flate2 | 1.1.10 | 1.1.11 |
-| html5ever | 0.39.0 | 0.40.1 |
-| itoa | 1.0.18 | 1.0.19 |
-| jiff | 0.2.38 | 0.2.43 |
-| jiff-core | 0.1.1 | 0.1.5 |
-| jiff-static | 0.2.38 | 0.2.43 |
-| link-section | added | 0.19.4 |
-| markup5ever | 0.39.0 | 0.40.0 |
-| mime | 0.3.17 | 0.3.18 |
-| mio | 1.2.4 | 1.2.5 |
-| notify | 8.2.1 | 8.2.2 |
-| notify-rust | 4.18.2 | 4.19.0 |
-| notify-types | 2.2.0 | 2.3.0 |
-| phf | 0.13.1 | 0.14.0 |
-| phf_codegen | 0.13.1 | 0.14.0 |
-| phf_generator | 0.13.1 | 0.14.0 |
-| phf_macros | 0.13.1 | 0.14.0 |
-| phf_shared | 0.13.1 | 0.14.0 |
-| rustls-pki-types | 1.15.1 | 1.16.0 |
-| rustls-webpki | 0.103.16 | 0.103.17 |
-| selectors | 0.38.0 | 0.41.0 |
-| serde_spanned | 1.1.2 | 1.1.3 |
-| servo_arc | 0.4.3 | 0.5.0 |
-| smallvec | 1.16.4 | 1.16.5 |
-| string_cache | 0.9.0 | 0.11.0 |
-| string_cache_codegen | 0.6.1 | 0.11.2 |
-| syn | 3.0.9 | 3.0.10 |
-| tauri-plugin-log | 2.10.1 | 2.10.2 |
-| tauri-plugin-notification | 2.8.0 | 2.8.1 |
-| tauri-plugin-opener | 2.7.2 | 2.7.3 |
-| toml | 1.1.8+spec-1.1.0 | 1.2.1+spec-1.1.0 |
-| toml_datetime | 1.1.2+spec-1.1.0 | 1.1.3+spec-1.1.0 |
-| toml_edit | 0.25.17+spec-1.1.0 | 0.25.19+spec-1.1.0 |
-| toml_writer | 1.1.3+spec-1.1.0 | 1.2.0+spec-1.1.0 |
-| uuid | 1.29.0 | 1.29.2 |
-| web_atoms | 0.2.6 | 0.3.0 |
-| webpki-root-certs | 1.0.11 | 1.0.12 |
-| winnow | 1.0.4 | 1.0.5 |
-| wry | 0.57.1 | 0.57.2 |
-| zbus | 5.19.0 | 6.3.0 |
-| zbus_macros | 5.19.0 | 6.3.0 |
-| zbus_utils | added | 6.1.0 |
-| zip | 9.1.3 | 9.5.1 |
-| zruntime | added | 0.2.3 |
+<details><summary>155 Cargo.lock changes</summary>
 
-## Locked npm changes
+- `android_system_properties` 0.1.6 -> 0.1.7
+- `anyhow` 1.0.104 -> 1.0.105
+- `async-process` 2.5.0 -> 2.6.0
+- `async-signal` 0.2.14 -> 0.2.15
+- `async-task` 4.7.1 -> 4.8.0
+- `atk` 0.18.2 -> 0.19.0
+- `atk-sys` 0.18.2 -> 0.19.0
+- `auto-launch` 0.6.0 -> 0.6.1
+- `bit-set` 0.11.1, 0.8.0 -> 0.11.1
+- `bit-vec` 0.10.2, 0.8.0 -> 0.10.2
+- `bitflags` 1.3.2, 2.13.2 -> 2.13.2
+- `block-buffer` 0.10.4 -> 0.10.4, 0.12.1
+- `brotli` 9.1.1 -> 9.1.5
+- `brotli-decompressor` 6.3.1 -> 6.4.2
+- `byteorder` 1.5.0 -> 1.5.1
+- `bytes` 1.12.1 -> 1.12.2
+- `cairo-rs` 0.18.5 -> 0.22.11
+- `cairo-sys-rs` 0.18.2 -> 0.22.9
+- `cargo-platform` 0.1.9 -> 0.3.3
+- `cargo_metadata` 0.19.2 -> 0.23.1
+- `cc` 1.11.2 -> 1.13.0
+- `cfg-expr` 0.15.8 -> 0.20.11
+- `const-oid` -> 0.10.3
+- `constant_time_eq` 0.6.1 -> 0.6.2
+- `cookie` 0.18.2 -> 0.18.3
+- `crc32fast` 1.5.5 -> 1.5.6
+- `crypto-common` 0.1.7 -> 0.1.7, 0.2.2
+- `cssparser` 0.37.0, 0.38.0 -> 0.38.0
+- `dbus-secret-service` 4.1.0 -> 4.2.0
+- `digest` 0.10.7 -> 0.10.7, 0.11.3
+- `dom_query` 0.28.0, 0.29.0 -> 0.30.0
+- `filetime` 0.2.29 -> 0.2.30
+- `find-msvc-tools` 0.1.15 -> 0.1.17
+- `form_urlencoded` 1.2.2 -> 1.2.3
+- `fs-set-times` 0.20.3 -> 0.20.4
+- `futures-lite` 2.6.1 -> 2.7.0
+- `gdk` 0.18.2 -> 0.19.0
+- `gdk-pixbuf` 0.18.5 -> 0.22.11
+- `gdk-pixbuf-sys` 0.18.0 -> 0.22.9
+- `gdk-sys` 0.18.2 -> 0.19.0
+- `gdkwayland-sys` 0.18.2 -> 0.19.0
+- `gdkx11` 0.18.2 -> 0.19.0
+- `gdkx11-sys` 0.18.2 -> 0.19.0
+- `gio` 0.18.4 -> 0.22.11
+- `gio-sys` 0.18.1 -> 0.22.11
+- `glib` 0.18.5 -> 0.22.11
+- `glib-macros` 0.18.5 -> 0.22.11
+- `glib-sys` 0.18.1 -> 0.22.11
+- `gobject-sys` 0.18.0 -> 0.22.9
+- `gtk` 0.18.2 -> 0.19.0
+- `gtk-sys` 0.18.2 -> 0.19.0
+- `gtk3-macros` 0.18.2 -> 0.19.0
+- `h2` 0.4.20 -> 0.4.21
+- `hashbrown` 0.12.3, 0.17.1 -> 0.12.3, 0.17.2
+- `heck` 0.4.1, 0.5.0 -> 0.5.0
+- `html5ever` 0.39.0, 0.40.1 -> 0.40.1
+- `http` 1.5.0 -> 1.6.0
+- `hybrid-array` -> 0.4.15
+- `hyper` 1.12.0 -> 1.13.0
+- `io-extras` 0.19.0 -> 0.19.1
+- `io-lifetimes` 2.0.4, 3.0.1 -> 2.0.4, 3.0.2
+- `ipnet` 2.12.2 -> 2.12.3
+- `javascriptcore-rs` 1.1.2 -> 2.1.0
+- `javascriptcore-rs-sys` 1.1.1 -> 2.1.0
+- `jiff` 0.2.43 -> 0.2.46, 1.1.0
+- `jiff-core` 0.1.5 -> 0.1.8, 1.1.0
+- `jiff-static` 0.2.43 -> 0.2.46, 1.1.0
+- `jiff-tzdb` 0.1.9 -> 0.1.10, 1.0.0
+- `jiff-tzdb-platform` 0.1.3 -> 0.1.3, 1.0.0
+- `json-patch` 4.2.0 -> 5.0.0
+- `jsonptr` 0.7.1 -> 0.8.2
+- `libappindicator` 0.9.0 -> 0.10.0
+- `libappindicator-sys` 0.9.0 -> 0.10.0
+- `libloading` 0.7.4 -> 0.9.1
+- `markup5ever` 0.39.0, 0.40.0 -> 0.40.0
+- `muda` 0.20.0 -> 0.22.2
+- `nix` 0.29.0, 0.31.3 -> 0.29.0, 0.31.4, 0.32.0
+- `notify` 8.2.2 -> 9.0.0
+- `notify-types` 2.3.0 -> 2.3.1
+- `objc2-uniform-type-identifiers` -> 0.3.2
+- `pango` 0.18.3 -> 0.22.9
+- `pango-sys` 0.18.0 -> 0.22.11
+- `phf` 0.13.1, 0.14.0 -> 0.14.0
+- `phf_codegen` 0.13.1, 0.14.0 -> 0.14.0
+- `phf_generator` 0.13.1, 0.14.0 -> 0.14.0
+- `phf_macros` 0.13.1, 0.14.0 -> 0.14.0
+- `phf_shared` 0.13.1, 0.14.0 -> 0.14.0
+- `pin-project-lite` 0.2.17 -> 0.2.19
+- `plist` 1.10.3 -> 1.10.5
+- `polling` 3.11.0 -> 3.12.0
+- `proc-macro-crate` 1.3.1, 2.0.2, 3.5.0 -> 3.5.0
+- `proc-macro-error` 1.0.4 ->
+- `proc-macro-error-attr` 1.0.4 ->
+- `rand` 0.10.3, 0.8.8 -> 0.10.4, 0.8.8
+- `rand_pcg` 0.10.2 -> 0.10.3
+- `regex` 1.13.1 -> 1.13.2
+- `regex-automata` 0.4.18 -> 0.4.19
+- `regex-syntax` 0.8.11 -> 0.8.12
+- `rfd` 0.17.2 -> 0.18.0
+- `rustc-hash` 2.1.3 -> 2.1.4
+- `rustls` 0.23.46 -> 0.23.48
+- `selectors` 0.38.0, 0.41.0 -> 0.41.0
+- `serde_spanned` 0.6.9, 1.1.3 -> 1.1.3
+- `serde_with` 3.24.0 -> 3.25.0
+- `serde_with_macros` 3.24.0 -> 3.25.0
+- `servo_arc` 0.4.3, 0.5.0 -> 0.5.0
+- `sha2` 0.10.9 -> 0.10.9, 0.11.3
+- `signal-hook-registry` 1.4.8 -> 1.4.9
+- `smallvec` 1.16.5 -> 1.16.6
+- `soup3` 0.5.0 -> 0.9.0
+- `soup3-sys` 0.5.0 -> 0.9.0
+- `string_cache` 0.11.0, 0.9.0 -> 0.11.0
+- `string_cache_codegen` 0.11.2, 0.6.1 -> 0.11.2
+- `syn` 1.0.109, 2.0.119, 3.0.10 -> 2.0.119, 3.0.10
+- `sync_wrapper` 1.0.2 -> 1.0.3
+- `system-deps` 6.2.2 -> 7.0.8, 9.0.1
+- `tao` 0.37.2 -> 0.38.0
+- `target-lexicon` 0.12.16 -> 0.13.5
+- `tauri` 2.12.5 -> 2.13.0
+- `tauri-build` 2.7.4 -> 2.8.0
+- `tauri-codegen` 2.7.4 -> 2.8.0
+- `tauri-macros` 2.7.4 -> 2.8.0
+- `tauri-plugin` 2.7.2 -> 2.8.0
+- `tauri-plugin-dialog` 2.8.4 -> 2.9.0
+- `tauri-plugin-fs` 2.7.1 -> 2.8.0
+- `tauri-runtime` 2.12.2 -> 2.13.0
+- `tauri-runtime-wry` 2.12.3 -> 2.13.0
+- `tauri-utils` 2.10.2 -> 2.11.0
+- `toml` 0.8.2, 1.2.1+spec-1.1.0 -> 1.2.3+spec-1.1.0
+- `toml_datetime` 0.6.3, 1.1.3+spec-1.1.0 -> 1.1.3+spec-1.1.0
+- `toml_edit` 0.19.15, 0.20.2, 0.25.19+spec-1.1.0 -> 0.25.21+spec-1.1.0
+- `toml_parser` 1.1.5+spec-1.1.0 -> 1.1.7+spec-1.1.0
+- `tray-icon` 0.25.1 -> 0.27.0
+- `url` 2.5.8 -> 2.5.9
+- `uuid` 1.29.2 -> 1.29.3
+- `walkdir` 2.5.0 -> 2.5.1
+- `web_atoms` 0.2.6, 0.3.0 -> 0.3.0
+- `webkit2gtk` 2.0.2 -> 3.1.0
+- `webkit2gtk-sys` 2.0.2 -> 3.1.0
+- `windows-link` 0.2.1 -> 0.101.0, 0.2.1
+- `windows-sys` 0.45.0, 0.52.0, 0.59.0, 0.60.2, 0.61.2 -> 0.101.0, 0.45.0, 0.52.0, 0.59.0, 0.60.2, 0.61.2
+- `winnow` 0.5.40, 1.0.5 -> 1.0.5
+- `winx` 0.36.4 -> 0.36.5
+- `wry` 0.57.2 -> 0.58.2
+- `xxhash-rust` -> 0.8.21
+- `zbus` 4.4.0, 5.19.0, 6.3.0 -> 4.4.0, 5.19.0, 6.6.0
+- `zbus_macros` 4.4.0, 5.19.0, 6.3.0 -> 4.4.0, 5.19.0, 6.6.0
+- `zbus_utils` 6.1.0 -> 6.2.0
+- `zcheapstr` 1.2.0 -> 1.4.0
+- `zerocopy` 0.8.63 -> 0.8.66
+- `zerocopy-derive` 0.8.63 -> 0.8.66
+- `zeroize` 1.9.1 -> 1.9.2
+- `zip` 9.5.1 -> 9.9.0
+- `zlib-rs` 0.6.8 -> 0.6.9
+- `zruntime` 0.2.3 -> 0.2.4
 
-| Package path | Before | After |
-| --- | --- | --- |
-| `node_modules/@asamuzakjp/css-color` | 7.1.9 | removed |
-| `node_modules/@asamuzakjp/dom-selector` | 10.0.5 | removed |
-| `node_modules/@babel/core` | 7.29.7 | 7.29.13 |
-| `node_modules/@babel/core/node_modules/semver` | 6.3.1 | 6.3.2 |
-| `node_modules/@babel/generator` | 7.29.12 | 7.29.14 |
-| `node_modules/@babel/helper-compilation-targets` | 7.29.7 | 7.29.13 |
-| `node_modules/@babel/helper-compilation-targets/node_modules/semver` | 6.3.1 | 6.3.2 |
-| `node_modules/@babel/helper-create-class-features-plugin` | 7.29.12 | 7.29.13 |
-| `node_modules/@babel/helper-create-class-features-plugin/node_modules/semver` | 6.3.1 | 6.3.2 |
-| `node_modules/@babel/helper-member-expression-to-functions` | 7.29.7 | 7.29.14 |
-| `node_modules/@babel/helper-module-transforms` | 7.29.7 | 7.29.14 |
-| `node_modules/@babel/helper-skip-transparent-expression-wrappers` | 7.29.7 | 7.29.13 |
-| `node_modules/@babel/helper-string-parser` | 7.29.11 | 7.29.14 |
-| `node_modules/@babel/helpers` | 7.29.10 | 7.29.14 |
-| `node_modules/@babel/parser` | 7.29.12 | 7.29.14 |
-| `node_modules/@babel/traverse` | 7.29.12 | 7.29.14 |
-| `node_modules/@babel/types` | 7.29.11 | 7.29.14 |
-| `node_modules/@bramus/specificity` | 2.4.3 | removed |
-| `node_modules/@csstools/color-helpers` | 6.1.2 | removed |
-| `node_modules/@csstools/css-calc` | 3.4.3 | removed |
-| `node_modules/@csstools/css-color-parser` | 4.2.7 | removed |
-| `node_modules/@csstools/css-parser-algorithms` | 4.0.2 | removed |
-| `node_modules/@csstools/css-syntax-patches-for-csstree` | 1.1.16 | removed |
-| `node_modules/@eslint/config-array` | 0.23.5 | 0.23.6 |
-| `node_modules/@eslint/config-array/node_modules/minimatch` | added | 11.0.8 |
-| `node_modules/@iconify-json/lucide` | 1.2.149 | 1.2.154 |
-| `node_modules/@isaacs/cliui` | 8.0.2 | removed |
-| `node_modules/@isaacs/cliui/node_modules/emoji-regex` | 9.2.2 | removed |
-| `node_modules/@isaacs/cliui/node_modules/string-width` | 5.1.2 | removed |
-| `node_modules/@isaacs/cliui/node_modules/wrap-ansi` | 8.1.0 | removed |
-| `node_modules/@isaacs/nonrecursive-glob-match` | added | 1.1.0 |
-| `node_modules/@napi-rs/lzma-linux-x64-gnu` | 1.5.1 | removed |
-| `node_modules/@nuxt/kit` | 4.6.3 | 4.6.4 |
-| `node_modules/@nuxt/nitro-server` | 4.6.3 | 4.6.4 |
-| `node_modules/@nuxt/schema` | 4.6.3 | 4.6.4 |
-| `node_modules/@nuxt/vite-builder` | 4.6.3 | 4.6.4 |
-| `node_modules/@nuxt/vite-server` | 4.6.3 | 4.6.4 |
-| `node_modules/@pkgjs/parseargs` | 0.11.0 | removed |
-| `node_modules/@playwright/test` | 1.64.1 | 1.65.1 |
-| `node_modules/@rollup/rollup-android-arm-eabi` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-android-arm64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-android-x64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-darwin-arm64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-darwin-x64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-freebsd-arm64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-freebsd-x64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-arm-gnueabihf` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-arm-musleabihf` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-arm64-gnu` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-arm64-musl` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-loong64-gnu` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-loong64-musl` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-ppc64-gnu` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-ppc64-musl` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-riscv64-gnu` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-riscv64-musl` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-s390x-gnu` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-x64-gnu` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-linux-x64-musl` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-openbsd-x64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-openharmony-arm64` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-win32-arm64-msvc` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-win32-ia32-msvc` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-win32-x64-gnu` | 4.67.2 | 4.68.3 |
-| `node_modules/@rollup/rollup-win32-x64-msvc` | 4.67.2 | 4.68.3 |
-| `node_modules/@tailwindcss/node/node_modules/tailwindcss` | added | 4.3.3 |
-| `node_modules/@tailwindcss/postcss/node_modules/tailwindcss` | added | 4.3.3 |
-| `node_modules/@tailwindcss/vite` | 4.3.3 | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/node` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-android-arm64` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-darwin-arm64` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-darwin-x64` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-freebsd-x64` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-linux-arm-gnueabihf` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-linux-arm64-gnu` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-linux-arm64-musl` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-linux-x64-gnu` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-linux-x64-musl` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-wasm32-wasi` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/core` | added | 1.11.3 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/runtime` | added | 1.11.3 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/wasi-threads` | added | 1.2.3 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@napi-rs/wasm-runtime` | added | 1.2.2 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@tybys/wasm-util` | added | 0.10.3 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib` | added | 2.8.1 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-win32-arm64-msvc` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/@tailwindcss/oxide-win32-x64-msvc` | added | 4.3.5 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-android-arm64` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-darwin-arm64` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-darwin-x64` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-freebsd-x64` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-linux-arm-gnueabihf` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-linux-arm64-gnu` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-linux-arm64-musl` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-linux-x64-gnu` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-linux-x64-musl` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-win32-arm64-msvc` | added | 1.33.0 |
-| `node_modules/@tailwindcss/vite/node_modules/lightningcss-win32-x64-msvc` | added | 1.33.0 |
-| `node_modules/@tauri-apps/plugin-opener` | 2.7.2 | 2.7.3 |
-| `node_modules/@typescript-eslint/eslint-plugin` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/parser` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/project-service` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/scope-manager` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/tsconfig-utils` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/type-utils` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/types` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/typescript-estree` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/utils` | 8.72.1 | 8.72.2 |
-| `node_modules/@typescript-eslint/visitor-keys` | 8.72.1 | 8.72.2 |
-| `node_modules/@vercel/nft` | 1.11.0 | 1.11.2 |
-| `node_modules/@vercel/nft/node_modules/glob` | added | 14.0.6 |
-| `node_modules/@vercel/nft/node_modules/minimatch` | added | 11.0.8 |
-| `node_modules/@vercel/nft/node_modules/path-scurry` | added | 3.0.0 |
-| `node_modules/@vitejs/plugin-vue` | 6.0.10 | 6.0.11 |
-| `node_modules/@vitest/mocker` | 5.0.5 | 5.1.0 |
-| `node_modules/@vitest/spy` | 5.0.5 | 5.1.0 |
-| `node_modules/@vue/compiler-core` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/compiler-dom` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/compiler-sfc` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/compiler-ssr` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/reactivity` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/runtime-core` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/runtime-dom` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/server-renderer` | 3.5.44 | 3.5.45 |
-| `node_modules/@vue/shared` | 3.5.44 | 3.5.45 |
-| `node_modules/ansi-regex` | 6.5.0 | 6.6.0 |
-| `node_modules/archiver` | 7.0.1 | 8.0.0 |
-| `node_modules/archiver-utils` | 5.0.2 | removed |
-| `node_modules/archiver-utils/node_modules/balanced-match` | 1.0.2 | removed |
-| `node_modules/archiver-utils/node_modules/brace-expansion` | 2.1.7 | removed |
-| `node_modules/archiver-utils/node_modules/glob` | 10.5.0 | removed |
-| `node_modules/archiver-utils/node_modules/is-stream` | 2.0.1 | removed |
-| `node_modules/archiver-utils/node_modules/lru-cache` | 10.4.3 | removed |
-| `node_modules/archiver-utils/node_modules/minimatch` | 9.0.9 | removed |
-| `node_modules/archiver-utils/node_modules/path-scurry` | 1.11.1 | removed |
-| `node_modules/archiver/node_modules/is-stream` | added | 4.0.1 |
-| `node_modules/bare-buffer` | added | 3.7.2 |
-| `node_modules/bare-path` | 3.1.2 | 3.1.3 |
-| `node_modules/bare-url` | 2.5.5 | 2.5.7 |
-| `node_modules/bcp-47` | added | 2.1.2 |
-| `node_modules/bcp-47-match` | added | 2.0.3 |
-| `node_modules/bidi-js` | 1.1.0 | removed |
-| `node_modules/cjs-module-lexer` | added | 2.3.0 |
-| `node_modules/cliui/node_modules/emoji-regex` | 10.6.0 | removed |
-| `node_modules/color-convert` | 2.0.1 | removed |
-| `node_modules/color-name` | 1.1.4 | removed |
-| `node_modules/compress-commons` | 6.0.2 | 7.0.1 |
-| `node_modules/compress-commons/node_modules/is-stream` | 2.0.1 | 4.0.1 |
-| `node_modules/crc32-stream` | 6.0.0 | 7.0.1 |
-| `node_modules/eastasianwidth` | 0.2.0 | removed |
-| `node_modules/emoji-regex` | 8.0.0 | 10.6.0 |
-| `node_modules/encodeurl` | 2.0.1 | 2.0.3 |
-| `node_modules/eslint` | 10.14.0 | 10.15.0 |
-| `node_modules/eslint-plugin-import-x` | 4.17.1 | 4.18.1 |
-| `node_modules/eslint-plugin-vue` | 10.12.0 | 10.12.1 |
-| `node_modules/eslint/node_modules/minimatch` | added | 11.0.8 |
-| `node_modules/foreground-child` | 3.3.1 | removed |
-| `node_modules/glob` | 13.0.6 | 13.0.7 |
-| `node_modules/is-alphabetical` | added | 2.0.1 |
-| `node_modules/is-alphanumerical` | added | 2.0.1 |
-| `node_modules/is-core-module` | 2.17.0 | 2.18.0 |
-| `node_modules/is-decimal` | added | 2.0.1 |
-| `node_modules/is-fullwidth-code-point` | 3.0.0 | removed |
-| `node_modules/jackspeak` | 3.4.3 | removed |
-| `node_modules/jsdom` | 30.1.3 | 31.0.1 |
-| `node_modules/lodash` | 4.18.1 | removed |
-| `node_modules/nitropack` | 2.13.5 | 2.13.6 |
-| `node_modules/nitropack/node_modules/unenv` | added | 2.0.0-rc.24 |
-| `node_modules/node-forge` | 1.4.2 | 1.4.3 |
-| `node_modules/nuxt` | 4.6.3 | 4.6.4 |
-| `node_modules/package-json-from-dist` | 1.0.1 | removed |
-| `node_modules/parse5` | 8.0.1 | 8.1.1 |
-| `node_modules/parse5-parser-stream` | added | 8.1.1 |
-| `node_modules/parse5/node_modules/entities` | 8.1.0 | 9.0.0 |
-| `node_modules/playwright` | 1.64.1 | 1.65.1 |
-| `node_modules/playwright-core` | 1.64.1 | 1.65.1 |
-| `node_modules/postcss` | 8.5.32 | 8.5.33 |
-| `node_modules/readdir-glob` | 1.1.3 | 3.0.0 |
-| `node_modules/readdir-glob/node_modules/balanced-match` | 1.0.2 | removed |
-| `node_modules/readdir-glob/node_modules/brace-expansion` | 2.1.7 | removed |
-| `node_modules/readdir-glob/node_modules/minimatch` | 5.1.9 | removed |
-| `node_modules/require-from-string` | 2.0.2 | removed |
-| `node_modules/resolve` | 1.22.13 | 1.22.14 |
-| `node_modules/rollup` | 4.67.2 | 4.68.3 |
-| `node_modules/rollup-plugin-visualizer` | 7.1.1 | 7.1.3 |
-| `node_modules/seroval` | 1.7.5 | 1.8.1 |
-| `node_modules/string-width-cjs` | 4.2.3 | removed |
-| `node_modules/string-width-cjs/node_modules/ansi-regex` | 5.0.1 | removed |
-| `node_modules/string-width-cjs/node_modules/strip-ansi` | 6.0.1 | removed |
-| `node_modules/strip-ansi-cjs` | 6.0.1 | removed |
-| `node_modules/strip-ansi-cjs/node_modules/ansi-regex` | 5.0.1 | removed |
-| `node_modules/tailwindcss` | 4.3.3 | 4.3.5 |
-| `node_modules/tar` | 7.5.22 | 7.5.23 |
-| `node_modules/unenv` | 2.0.0-rc.24 | 2.0.0-rc.25 |
-| `node_modules/unrouting` | 0.3.1 | 0.3.2 |
-| `node_modules/vitest` | 5.0.5 | 5.1.0 |
-| `node_modules/vue` | 3.5.44 | 3.5.45 |
-| `node_modules/vue-bundle-renderer` | 2.4.0 | 2.5.0 |
-| `node_modules/vue-router` | 5.4.0 | 5.5.1 |
-| `node_modules/vue-router/node_modules/chokidar` | added | 6.0.0 |
-| `node_modules/vue-router/node_modules/local-pkg` | added | 2.0.0 |
-| `node_modules/vue-router/node_modules/quansync` | added | 1.0.0 |
-| `node_modules/wrap-ansi-cjs` | 7.0.0 | removed |
-| `node_modules/wrap-ansi-cjs/node_modules/ansi-regex` | 5.0.1 | removed |
-| `node_modules/wrap-ansi-cjs/node_modules/ansi-styles` | 4.3.0 | removed |
-| `node_modules/wrap-ansi-cjs/node_modules/string-width` | 4.2.3 | removed |
-| `node_modules/wrap-ansi-cjs/node_modules/strip-ansi` | 6.0.1 | removed |
-| `node_modules/wrap-ansi/node_modules/emoji-regex` | 10.6.0 | removed |
-| `node_modules/zip-stream` | 6.0.1 | 7.0.5 |
+</details>

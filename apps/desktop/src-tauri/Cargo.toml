@@ -8,7 +8,7 @@ authors = ["CalebSmithDev"]
 license = "MIT"
 repository = "https://github.com/calebsmithdev/wowthing-sync"
 edition = "2021"
-rust-version = "1.91"
+rust-version = "1.94"
 default-run = "wowthing-sync"
 
 [lib]
@@ -18,7 +18,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 serde_json = "1.0.154"
@@ -26,7 +26,7 @@ base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 minisign-verify = "0.3.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-process = "2.4.0"
-tauri-plugin-dialog = "2.8.4"
+tauri-plugin-dialog = "2.9.0"
 tauri-plugin-os = "2.4.0"
 tauri-plugin-notification = "2.8.1"
 tauri-plugin-log = "2.10.2"
@@ -37,13 +37,13 @@ libc = "0.2.191"
 cap-std = "4.0.3"
 dunce = "1.0.5"
 same-file = "1.0.6"
-notify = "8.2.2"
+notify = "9.0.0"
 keyring = { version = "=3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 tokio = { version = "1.54.1", features = ["macros", "time", "rt"] }
 
 [dependencies.tauri]
-version = "2.12.5"
+version = "2.13.0"
 features = [ "tray-icon" ]
 
 [dependencies.serde]

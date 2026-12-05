@@ -111,10 +111,15 @@ test('Windows command formatter preserves CRT quoting and uses validated NSIS sw
     { mode: 'nsis', args: ['/S'], expected: `"${process.execPath}" /S` },
     { mode: 'nsis', args: ['/S', '/D=\\\\server\\share\\Unicode 雪 folder'], expected: `"${process.execPath}" /S /D=\\\\server\\share\\Unicode 雪 folder` },
     ...[
-      [], ['/s'], ['/S', '/R'], ['/S', '/NS', '/NS'],
+      [],
+      ['/s'],
+      ['/S', '/R'],
+      ['/S', '/NS', '/NS'],
       ['/S', `/D=${destination}`, '/NS'],
-      ['/S', '/D=relative'], ['/S', '/D=C:relative'],
-      ['/S', '/D="C:\\Temp"'], ['/S', '/D=C:\\Temp\nextra'],
+      ['/S', '/D=relative'],
+      ['/S', '/D=C:relative'],
+      ['/S', '/D="C:\\Temp"'],
+      ['/S', '/D=C:\\Temp\nextra'],
     ].map(args => ({ mode: 'nsis', args })),
     { mode: 'raw', args: ['/S'] },
   ]
