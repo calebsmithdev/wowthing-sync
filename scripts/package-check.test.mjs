@@ -127,7 +127,7 @@ test('bundle outputs skip the bundler tools directory', async () => {
     await writeFile(join(temporary, 'appimage/Wowthing Sync_1.1.3_amd64.AppImage'), '')
     await writeFile(join(temporary, 'appimage/Wowthing Sync_1.1.3_amd64.AppImage.sig'), '')
     for (const tool of ['linuxdeploy-x86_64.AppImage', 'linuxdeploy-plugin-appimage-x86_64.AppImage', 'AppRun-x86_64']) await writeFile(join(temporary, 'appimage/tools', tool), '')
-    assert.deepEqual((await bundleOutputs(temporary)).map(path => path.slice(temporary.length + 1)).sort(), ['appimage/Wowthing Sync_1.1.3_amd64.AppImage', 'appimage/Wowthing Sync_1.1.3_amd64.AppImage.sig'])
+    assert.deepEqual((await bundleOutputs(temporary)).map(path => path.slice(temporary.length + 1)).sort(), [join('appimage', 'Wowthing Sync_1.1.3_amd64.AppImage'), join('appimage', 'Wowthing Sync_1.1.3_amd64.AppImage.sig')])
     assert.deepEqual((await bundleOutputs(join(temporary, 'appimage'))).filter(path => path.endsWith('.AppImage')).length, 1)
   } finally { await rm(temporary, { recursive: true, force: true }) }
 })
