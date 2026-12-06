@@ -81,6 +81,17 @@ unchanged. 155 Cargo.lock packages and 604 npm lock entries changed in total.
   slash. The repo uses only Tauri's wrappers, does not enable libxdo, and CSP uses
   `'self'` (`apps/desktop/src-tauri/tauri.conf.json:74`); both native smoke layers pass.
   [tauri CHANGELOG](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/CHANGELOG.md).
+- **Tauri bundler 2.11 (CLI 2.13) copies linuxdeploy tools into the bundle output.**
+  The AppImage target now copies `linuxdeploy-*.AppImage` and `AppRun-*` into
+  `target/<profile>/bundle/appimage/tools/`. Scripts that walked the bundle directory
+  for `.AppImage` files found three instead of one: the Linux `test:packages` check
+  failed in PR CI with "missing or unexpected packages" (`scripts/package-check.mjs`),
+  `scripts/distribution-signatures.mjs` would have demanded `.sig` files for the tools
+  in a release, and `scripts/updater-install.mjs` could pick a tool as the prior
+  AppImage. All three now use `bundleOutputs()` (`scripts/package-check.mjs`), which
+  skips `tools` directories; a script test covers it. `ARTIFACT_PATHS` from
+  tauri-action (release-metadata, appimage-check) lists only real outputs.
+  [Bundler change](https://github.com/tauri-apps/tauri/compare/tauri-bundler-v2.10.6...tauri-bundler-v2.11.0).
 - **Linux system-library floors are not raised.** From the resolved `-sys` crate
   system-deps and enabled features: glib ≥ 2.70, gtk3 ≥ 3.24, webkit2gtk-4.1 ≥ 2.40,
   javascriptcore ≥ 2.38, libsoup ≥ 3.0 — the same levels main already required, all
