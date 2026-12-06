@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, readFile, readdir, mkdir, rm, cp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { verifyBinary, verifyPackageBinary, expectedPackageIdentity, extractPackage } from './package-check.mjs'
+import { bundleOutputs, verifyBinary, verifyPackageBinary, expectedPackageIdentity, extractPackage } from './package-check.mjs'
 import { marker } from './native-integration.mjs'
 function fixture(architecture = process.arch, text = '') {
   const bytes = Buffer.alloc(256)
@@ -118,5 +118,16 @@ test('updater candidate hash is derived before installation from an audited NSIS
     await assert.rejects(expectedPackageIdentity(source, true, 'nsis'), /harness identity/)
     await writeFile(source, fixture(process.arch === 'arm64' ? 'x64' : 'arm64', marker))
     await assert.rejects(expectedPackageIdentity(source, true, 'nsis'), /architecture mismatch/)
+  } finally { await rm(temporary, { recursive: true, force: true }) }
+})
+test('bundle outputs skip the bundler tools directory', async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'package-outputs-'))
+  try {
+    await mkdir(join(temporary, 'appimage/tools'), { recursive: true })
+    await writeFile(join(temporary, 'appimage/Wowthing Sync_1.1.3_amd64.AppImage'), '')
+    await writeFile(join(temporary, 'appimage/Wowthing Sync_1.1.3_amd64.AppImage.sig'), '')
+    for (const tool of ['linuxdeploy-x86_64.AppImage', 'linuxdeploy-plugin-appimage-x86_64.AppImage', 'AppRun-x86_64']) await writeFile(join(temporary, 'appimage/tools', tool), '')
+    assert.deepEqual((await bundleOutputs(temporary)).map(path => path.slice(temporary.length + 1)).sort(), ['appimage/Wowthing Sync_1.1.3_amd64.AppImage', 'appimage/Wowthing Sync_1.1.3_amd64.AppImage.sig'])
+    assert.deepEqual((await bundleOutputs(join(temporary, 'appimage'))).filter(path => path.endsWith('.AppImage')).length, 1)
   } finally { await rm(temporary, { recursive: true, force: true }) }
 })

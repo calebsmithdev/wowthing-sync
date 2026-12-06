@@ -6,7 +6,7 @@ import { resolve, join, basename } from 'node:path'
 import { createHash } from 'node:crypto'
 import { tauriInvocation } from './launchers.mjs'
 import { root, marker, command } from './native-integration.mjs'
-import { files, verifyBinary, expectedPackageIdentity } from './package-check.mjs'
+import { files, bundleOutputs, verifyBinary, expectedPackageIdentity } from './package-check.mjs'
 const directory = resolve(root, 'test-results/updater-install')
 await mkdir(directory, { recursive: true })
 const temporary = await realpath(await mkdtemp(join(tmpdir(), 'wowthing-updater-')))
@@ -52,11 +52,11 @@ try {
     staged[version] = join(temporary, version)
     await cp(resolve(root, `target/${profile}/bundle/${bundle === 'app' ? 'macos' : bundle}`), staged[version], { recursive: true })
   }
-  const candidates = (await files(staged['1.0.8'])).filter(path => path.endsWith('.sig'))
+  const candidates = (await bundleOutputs(staged['1.0.8'])).filter(path => path.endsWith('.sig'))
   if (candidates.length !== 1) throw new Error('expected exactly one signed updater artifact')
   signature = (await readFile(candidates[0], 'utf8')).trim()
   candidate = await readFile(candidates[0].slice(0, -4))
-  const initialFiles = await files(staged['1.0.6'])
+  const initialFiles = await bundleOutputs(staged['1.0.6'])
   const installDir = join(temporary, 'installed')
   if (process.platform === 'darwin') {
     installed = join(installDir, `${product}.app`)
