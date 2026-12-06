@@ -16,6 +16,16 @@ export async function files(directory) {
   }
   return found
 }
+// Tauri bundler 2.11+ copies its linuxdeploy tools (themselves .AppImage files)
+// into `bundle/appimage/tools/`. Bundle outputs never live in a `tools` directory.
+export async function bundleOutputs(directory) {
+  const found = []
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) { if (entry.name !== 'tools') found.push(...await bundleOutputs(path)) } else found.push(path)
+  }
+  return found
+}
 export async function verifyBinary(path, harness) {
   const bytes = await readFile(path)
   if (!harness && ['NATIVE_SMOKE', 'FIXTURE_PHASE', 'WOWTHING_OS_CI_V1', 'WOWTHING_UPDATER_CI_V1'].some(value => bytes.includes(Buffer.from(value)))) throw new Error('shipping artifact includes automation harness')
@@ -102,7 +112,7 @@ export async function packageCheck({ release = false } = {}) {
       const staged = join(destination, kind, bundleTarget)
       await mkdir(staged, { recursive: true })
       await cp(resolve(root, `target/${profile}/bundle`), staged, { recursive: true })
-      const all = await files(staged)
+      const all = await bundleOutputs(staged)
       const packages = process.platform === 'darwin' ? [join(staged, 'macos', `${harness ? 'Wowthing CI Isolated' : 'Wowthing Sync'}.app`)] : all.filter(path => /\.(deb|rpm|AppImage|exe)$/.test(path))
       if (packages.length !== 1) throw new Error('missing or unexpected packages')
       for (const artifact of packages) {

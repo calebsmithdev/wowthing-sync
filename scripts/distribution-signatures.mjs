@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { files } from './package-check.mjs'
+import { bundleOutputs } from './package-check.mjs'
 import { command } from './native-integration.mjs'
 const target = process.argv[2]
 const bundles = resolve('target', target, 'release/bundle')
-const paths = await files(bundles), reports = []
+const paths = await bundleOutputs(bundles), reports = []
 const signatures = paths.filter(path => path.endsWith('.sig'))
 const payloads = paths.filter(path => /(?:\.app\.tar\.gz|\.AppImage(?:\.tar\.gz)?|\.(?:nsis|msi)\.zip|\.exe|\.msi|\.deb|\.rpm)$/.test(path))
 for (const payload of payloads) if (!paths.includes(`${payload}.sig`)) throw new Error(`unsigned updater payload: ${payload}`)

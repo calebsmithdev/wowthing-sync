@@ -9,9 +9,14 @@ async function probe(executable, args) {
   try { return (await runProcess(executable, args, { capture: true, timeout: 15_000, reportDirectory: undefined })).stdout.trim() } catch (error) { return { unavailable: error.message } }
 }
 const metadata = {
-  recordedAt: new Date().toISOString(), platform: platform(), architecture: arch(), osRelease: release(), node: process.version,
+  recordedAt: new Date().toISOString(),
+  platform: platform(),
+  architecture: arch(),
+  osRelease: release(),
+  node: process.version,
   runner: { environment: process.env.RUNNER_ENVIRONMENT ?? 'local', os: process.env.RUNNER_OS ?? platform(), architecture: process.env.RUNNER_ARCH ?? arch(), image: process.env.ImageOS ?? null, imageVersion: process.env.ImageVersion ?? null },
-  rust: await probe('rustc', ['--version', '--verbose']), cargo: await probe('cargo', ['--version']),
+  rust: await probe('rustc', ['--version', '--verbose']),
+  cargo: await probe('cargo', ['--version']),
   webview: process.platform === 'darwin' ? await probe('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleShortVersionString', '/System/Library/Frameworks/WebKit.framework/Resources/Info.plist']) : process.platform === 'linux' ? await probe('dpkg-query', ['-W', '-f=${Version}', 'libwebkit2gtk-4.1-0']) : await probe('reg.exe', ['query', 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', '/v', 'pv']),
 }
 await writeFile(join(output, 'metadata.json'), JSON.stringify(metadata, null, 2))

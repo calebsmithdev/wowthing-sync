@@ -98,10 +98,8 @@ test('release-triggered Pages deploys build the site from the default branch', a
   const build = pages.jobs.build
   const checkout = build.steps.find(step => step.uses?.split('@')[0] === 'actions/checkout')
   const ref = checkout?.with?.ref?.replace(/\s+/g, ' ')
-  assert.equal(ref, '${{ github.event_name == \'release\' && github.event.repository.default_branch || \'\' }}',
-    'a release event must not rebuild the site from the tag commit')
-  assert.equal(build.env.WOWTHING_RELEASE_TAG, '${{ github.event.release.tag_name }}',
-    'download data must stay pinned to the published release')
+  assert.equal(ref, '${{ github.event_name == \'release\' && github.event.repository.default_branch || \'\' }}', 'a release event must not rebuild the site from the tag commit')
+  assert.equal(build.env.WOWTHING_RELEASE_TAG, '${{ github.event.release.tag_name }}', 'download data must stay pinned to the published release')
   assert.deepEqual(pages.jobs.deploy.needs, 'build')
 })
 test('every script contract test runs in a CI tier', async () => {
