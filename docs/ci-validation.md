@@ -23,6 +23,15 @@ and Ubuntu 22.04 x64. The aggregate fails on missing, failed, cancelled or skipp
 required jobs; frontend failure cannot leave it green. Actions and application
 Node/Rust toolchains are pinned; installs use lockfiles.
 
+Each OS runs tests and unsigned packaging concurrently on separate runners.
+Nightly and release tiers also run the signed updater fixture separately, except
+on macOS ARM64 where it follows packaging to keep the matrix at five Mac jobs.
+All lanes remain in the required native matrix and preserve their own reports.
+The checks lane writes debug dependency caches, shared with PR packaging. The
+optimized packaging lane writes a separate cache for itself and the updater.
+An initial cold run can compile optimized dependencies twice per platform.
+Signing and publication still wait for the complete matrix.
+
 Linux native checks and shipping packages use Ubuntu 22.04 (glibc 2.35), matching
 the AppImageHub retest host. Its standard repositories provide WebKitGTK 4.1;
 FUSE uses `libfuse2`, not Ubuntu 24.04's `libfuse2t64`. The Rust cache prefix was

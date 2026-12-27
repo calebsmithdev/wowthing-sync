@@ -4,6 +4,12 @@ inputs:
   native:
     description: Install Linux desktop/package build prerequisites
     default: 'true'
+  rust-cache-group:
+    description: Share Rust dependencies between jobs building the same profile
+    default: ''
+  save-rust-cache:
+    description: Allow only one writer per profile and platform
+    default: 'true'
   target:
     description: Optional Rust build target
     default: ''
@@ -29,6 +35,8 @@ runs:
     - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
       with:
         workspaces: '. -> target'
+        shared-key: ${{ inputs.rust-cache-group }}
+        save-if: ${{ inputs.save-rust-cache }}
         # Do not restore objects linked on the former Ubuntu 24.04 baseline.
         prefix-key: ${{ runner.os == 'Linux' && 'desktop-ubuntu22-v1' || 'v0-rust' }}
     - name: Initialize scoped diagnostic metadata
