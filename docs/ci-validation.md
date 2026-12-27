@@ -13,7 +13,10 @@ PR creation/updates, main pushes and merge groups. A PR run can finish after a
 merge when its result is not enforced. Keep the post-merge and release gates to
 validate the actual merge commit and release-only signing/package paths.
 
-PRs run frontend lint/type/unit once, then Rust lint/unit/real-worker HTTP tests,
+Frontend lint, typecheck, unit tests, formatting and script contracts run alongside
+asset generation. Native jobs wait only for that run’s static assets. The aggregate
+requires both frontend jobs even when native tests succeed. Nightly and release
+audits also start independently. All tiers run Rust lint/unit/real-worker HTTP tests,
 launcher/process contracts, browser fixtures, both native webview fixtures and
 unsigned debug package inspection on macOS 15 ARM64/Intel, Windows Server 2022 x64
 and Ubuntu 22.04 x64. The aggregate fails on missing, failed, cancelled or skipped

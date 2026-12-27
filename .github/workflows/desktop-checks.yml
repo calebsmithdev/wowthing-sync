@@ -10,6 +10,39 @@ permissions:
   contents: read
 jobs:
   frontend:
+    name: Generate frontend assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI_REPORT_DIR: ${{ github.workspace }}/test-results/diagnostics
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22.22.3'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: node scripts/ci-gate.mjs --tier "$CI_TIER"
+        env:
+          CI_TIER: ${{ inputs.tier }}
+      - run: node scripts/ci-run.mjs npm-ci 600 npm ci --prefix apps/desktop
+      - run: node scripts/ci-run.mjs frontend-assets 300 npm run --prefix apps/desktop generate
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: frontend-assets-${{ inputs.tier }}
+          path: apps/desktop/.output/public/
+          if-no-files-found: error
+          retention-days: 2
+          include-hidden-files: true
+      - name: Preserve generation reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: diagnostics-${{ inputs.tier }}-assets
+          path: test-results/
+          if-no-files-found: error
+
+  quality:
     name: Frontend static and unit checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -20,23 +53,12 @@ jobs:
       - uses: ./.github/actions/setup-desktop
         with:
           native: 'false'
-      - run: node scripts/ci-gate.mjs --tier "$CI_TIER"
-        env:
-          CI_TIER: ${{ inputs.tier }}
       - run: node scripts/ci-run.mjs lint 300 npm run --prefix apps/desktop lint
       - run: node scripts/ci-run.mjs typecheck 300 npm run --prefix apps/desktop typecheck
       - run: node scripts/ci-run.mjs frontend-unit 300 npm run --prefix apps/desktop test:unit -- --reporter=default --reporter=junit --outputFile=test-results/vitest.xml
-      - run: node scripts/ci-run.mjs frontend-assets 300 npm run --prefix apps/desktop generate
       - run: node scripts/ci-run.mjs rust-format 120 cargo fmt --all -- --check
       - run: node scripts/ci-run.mjs script-contracts 180 node --test scripts/ci-gate.test.mjs scripts/release-metadata.test.mjs scripts/workflow-contracts.test.mjs scripts/dependency-audit-policy.test.mjs scripts/build-env.test.mjs scripts/validate.test.mjs
       - run: node scripts/release-metadata.mjs verify
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: frontend-assets-${{ inputs.tier }}
-          path: apps/desktop/.output/public/
-          if-no-files-found: error
-          retention-days: 2
-          include-hidden-files: true
       - name: Preserve frontend reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -136,7 +158,6 @@ jobs:
   audit:
     name: Dependency audits
     if: inputs.tier != 'pr'
-    needs: frontend
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -156,7 +177,7 @@ jobs:
   complete:
     name: Platform Checks Complete
     if: always()
-    needs: [frontend, native, audit]
+    needs: [frontend, quality, native, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -164,6 +185,6 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22.22.3'
-      - run: node scripts/ci-gate.mjs frontend native ${{ inputs.tier != 'pr' && 'audit' || '' }}
+      - run: node scripts/ci-gate.mjs frontend quality native ${{ inputs.tier != 'pr' && 'audit' || '' }}
         env:
           REQUIRED_JOB_RESULTS: ${{ toJSON(needs) }}
