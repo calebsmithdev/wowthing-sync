@@ -90,6 +90,13 @@ export async function extractPackage(path, temporary) {
   } else throw new Error(`unsupported package ${path}`)
   return temporary
 }
+export async function clearBundleOutputs(directory, bundleTarget, binaryName) {
+  await rm(join(directory, 'bundle'), { recursive: true, force: true })
+  // With a warm Cargo build, the previous RPM's renamed executable and
+  // Cargo's output can be hard links. POSIX rename then leaves both names
+  // in place and Tauri's AppImage copy back to wowthing-sync truncates both.
+  if (bundleTarget === 'appimage') await rm(join(directory, binaryName), { force: true })
+}
 export async function packageCheck({ release = false } = {}) {
   const profile = release ? 'release' : 'debug'
   const destination = resolve(root, 'target/package-artifacts', profile)
@@ -97,12 +104,13 @@ export async function packageCheck({ release = false } = {}) {
   const version = (await readFile(resolve(root, 'apps/desktop/src-tauri/Cargo.toml'), 'utf8')).match(/^version = "([^"]+)"/m)[1]
   const reports = []
   for (const harness of [false, true]) {
+    const binaryName = harness ? 'Wowthing CI Isolated' : 'Wowthing Sync'
     const kind = harness ? 'harness' : 'production'
     for (const bundleTarget of targets.split(',')) {
       const config = { bundle: { createUpdaterArtifacts: false }, ...(harness ? { identifier: 'com.calebsmithdev.wowthing-ci-isolated', productName: 'Wowthing CI Isolated', mainBinaryName: 'Wowthing CI Isolated' } : {}) }
       const args = ['build', ...(release ? [] : ['--debug']), '--bundles', bundleTarget, '--no-sign', '--config', JSON.stringify(config), ...(harness ? ['--features', 'integration-test'] : []), '--', '--locked']
       const invocation = tauriInvocation(resolve(root, 'apps/desktop'), args)
-      await rm(resolve(root, `target/${profile}/bundle`), { recursive: true, force: true })
+      await clearBundleOutputs(resolve(root, 'target', profile), bundleTarget, binaryName)
       const env = { ...process.env }
       delete env.TAURI_SIGNING_PRIVATE_KEY
       delete env.APPLE_CERTIFICATE
@@ -127,7 +135,6 @@ export async function packageCheck({ release = false } = {}) {
             if (actual.stdout.trim() !== version) throw new Error('RPM package version mismatch')
           }
           const extracted = await extractPackage(artifact, temporary)
-          const binaryName = harness ? 'Wowthing CI Isolated' : 'Wowthing Sync'
           const candidates = (await files(extracted)).filter(path => [binaryName, binaryName.toLowerCase().replaceAll(' ', '-'), 'wowthing-sync'].includes(basename(path).replace(/\.exe$/, '')))
           if (candidates.length !== 1) throw new Error(`expected one package executable: ${artifact}`)
           const binary = candidates[0]
