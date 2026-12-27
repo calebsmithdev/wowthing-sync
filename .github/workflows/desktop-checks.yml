@@ -79,6 +79,7 @@ jobs:
       matrix:
         os: [macos-15, macos-15-intel, windows-2022, ubuntu-22.04]
     env:
+      WOWTHING_PREBUILT_FRONTEND: '1'
       CI_REPORT_DIR: ${{ github.workspace }}/test-results/diagnostics
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

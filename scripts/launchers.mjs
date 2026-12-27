@@ -13,9 +13,19 @@ export function releaseSigningEnvironment(source) {
   return env
 }
 
+export function tauriArgs(desktop, args, env) {
+  // Reuse assets only for package and updater targets. The --no-bundle
+  // integration build still exercises Nuxt generation on every platform.
+  if (args[0] === 'build' && args.includes('--bundles') && env.WOWTHING_PREBUILT_FRONTEND === '1') {
+    if (!existsSync(resolve(desktop, '.output/public/index.html'))) throw new Error('Missing prebuilt frontend index.html')
+    return ['build', '--config', JSON.stringify({ build: { beforeBuildCommand: null } }), ...args.slice(1)]
+  }
+  return args
+}
+
 export function tauriInvocation(desktop, args) {
   const require = createRequire(resolve(desktop, 'package.json'))
-  return { command: process.execPath, args: [require.resolve('@tauri-apps/cli/tauri.js'), ...args] }
+  return { command: process.execPath, args: [require.resolve('@tauri-apps/cli/tauri.js'), ...tauriArgs(desktop, args, process.env)] }
 }
 
 export function npmInvocation(command, args = []) {

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, readFile, readdir, mkdir, rm, cp } from 'node:fs/promises'
+import { link, rename, mkdtemp, writeFile, readFile, readdir, mkdir, rm, cp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { bundleOutputs, verifyBinary, verifyPackageBinary, expectedPackageIdentity, extractPackage } from './package-check.mjs'
+import { clearBundleOutputs, bundleOutputs, verifyBinary, verifyPackageBinary, expectedPackageIdentity, extractPackage } from './package-check.mjs'
 import { marker } from './native-integration.mjs'
 function fixture(architecture = process.arch, text = '') {
   const bytes = Buffer.alloc(256)
@@ -130,4 +130,22 @@ test('bundle outputs skip the bundler tools directory', async () => {
     assert.deepEqual((await bundleOutputs(temporary)).map(path => path.slice(temporary.length + 1)).sort(), [join('appimage', 'Wowthing Sync_1.1.3_amd64.AppImage'), join('appimage', 'Wowthing Sync_1.1.3_amd64.AppImage.sig')])
     assert.deepEqual((await bundleOutputs(join(temporary, 'appimage'))).filter(path => path.endsWith('.AppImage')).length, 1)
   } finally { await rm(temporary, { recursive: true, force: true }) }
+})
+
+test('AppImage packaging can rename a reused Cargo hard link before copying back to the kebab name', { skip: process.platform === 'win32' }, async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'appimage-hardlink-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const cached = join(directory, 'cargo-deps-binary')
+  const cargo = join(directory, 'wowthing-sync')
+  const product = join(directory, 'Wowthing Sync')
+  await writeFile(cached, fixture())
+  await link(cached, product) // Previous RPM build.
+  await clearBundleOutputs(directory, 'appimage', 'Wowthing Sync')
+  await link(cached, cargo) // Cargo reuses the same binary.
+  await rename(cargo, product)
+  // POSIX rename is a no-op if both names still refer to the same inode.
+  await assert.rejects(readFile(cargo), { code: 'ENOENT' })
+  await cp(product, cargo)
+  assert.deepEqual(await readFile(cargo), fixture())
+  assert.deepEqual(await readFile(cached), fixture())
 })
