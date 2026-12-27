@@ -52,7 +52,16 @@ test('workflow DAG, real runner matrix and required-job topology are enforced', 
   assert.equal(pr.jobs.checks.uses, './.github/workflows/desktop-checks.yml')
   const reusable = await workflow('desktop-checks.yml')
   assert.deepEqual(reusable.jobs.native.strategy.matrix.os, ['macos-15', 'macos-15-intel', 'windows-2022', 'ubuntu-22.04'])
-  assert.deepEqual(reusable.jobs.complete.needs, ['frontend', 'native', 'audit'])
+  assert.deepEqual(reusable.jobs.complete.needs, ['frontend', 'quality', 'native', 'audit'])
+  const { frontend, quality, native, audit, complete } = reusable.jobs
+  for (const job of [frontend, quality, audit]) assert.equal(job.needs, undefined)
+  assert.equal(native.needs, 'frontend')
+  assert.ok(frontend.steps.some(step => step.run?.includes('frontend-assets 300')))
+  assert.ok(frontend.steps.some(step => step.with?.name === 'frontend-assets-${{ inputs.tier }}'))
+  for (const task of ['lint', 'typecheck', 'frontend-unit', 'rust-format', 'script-contracts']) {
+    assert.ok(quality.steps.some(step => step.run?.includes(`ci-run.mjs ${task} `)), task)
+  }
+  assert.match(complete.steps.at(-1).run, /ci-gate.mjs frontend quality native .*inputs.tier != 'pr' && 'audit'/)
   assert.equal(reusable.jobs.complete.if, 'always()')
   const release = await workflow('release.yml')
   const linux = release.jobs.build.strategy.matrix.include.find(entry => entry.target === 'x86_64-unknown-linux-gnu')
