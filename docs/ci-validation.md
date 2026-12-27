@@ -242,8 +242,8 @@ preflight is not serialized by the app's settings mutex.
 
 ### Frontend reuse in native checks
 
-The native matrix sets `WOWTHING_PREBUILT_FRONTEND=1` after declaring a dependency
-on the frontend job. Each runner downloads that run's static output before invoking
-Tauri. The launcher requires its entry point and suppresses the Nuxt build hook
-only for these builds. Local builds and the separate signed shipping job keep
-their normal build hook.
+The native matrix sets `WOWTHING_PREBUILT_FRONTEND=1` and downloads the current
+run's static output. The integration build still generates Nuxt assets on each
+OS to catch platform-specific failures. Explicit package and updater bundles
+reuse the existing output and require its entry point. Local builds and the
+separate signed shipping job keep their normal build hook.

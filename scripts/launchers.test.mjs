@@ -38,13 +38,15 @@ test('runs the actual Tauri JS CLI through Node without a platform shell', () =>
   assert.match(result.stdout, /--no-watch/)
 })
 
-test('only opted-in builds reuse downloaded assets and retain fixture flags', async (t) => {
+test('only opted-in bundle builds reuse existing assets and retain fixture flags', async (t) => {
   const desktop = await mkdtemp(join(tmpdir(), 'wowthing-assets-'))
   t.after(() => rm(desktop, { recursive: true, force: true }))
-  const args = ['build', '--config', '{"version":"1.0.8"}', '--', '--locked']
+  const args = ['build', '--bundles', 'app', '--config', '{"version":"1.0.8"}', '--', '--locked']
   const env = { WOWTHING_PREBUILT_FRONTEND: '1' }
   assert.deepEqual(tauriArgs(desktop, args, {}), args)
   assert.deepEqual(tauriArgs(desktop, ['dev'], env), ['dev'])
+  const integration = ['build', '--debug', '--no-bundle', '--features', 'integration-test', '--', '--locked']
+  assert.deepEqual(tauriArgs(desktop, integration, env), integration)
   assert.throws(() => tauriArgs(desktop, args, env), /Missing prebuilt frontend/)
   await mkdir(join(desktop, '.output/public'), { recursive: true })
   await writeFile(join(desktop, '.output/public/index.html'), 'fixture')

@@ -14,9 +14,9 @@ export function releaseSigningEnvironment(source) {
 }
 
 export function tauriArgs(desktop, args, env) {
-  // CI already downloaded this run's Nuxt output. Keep per-fixture config
-  // and the Cargo argument separator intact, including on Windows.
-  if (args[0] === 'build' && env.WOWTHING_PREBUILT_FRONTEND === '1') {
+  // Reuse assets only for package and updater targets. The --no-bundle
+  // integration build still exercises Nuxt generation on every platform.
+  if (args[0] === 'build' && args.includes('--bundles') && env.WOWTHING_PREBUILT_FRONTEND === '1') {
     if (!existsSync(resolve(desktop, '.output/public/index.html'))) throw new Error('Missing prebuilt frontend index.html')
     return ['build', '--config', JSON.stringify({ build: { beforeBuildCommand: null } }), ...args.slice(1)]
   }
