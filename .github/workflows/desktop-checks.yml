@@ -48,7 +48,7 @@ jobs:
           if-no-files-found: error
 
   native:
-    name: Native checks (${{ matrix.os }})
+    name: Native ${{ matrix.lane }} (${{ matrix.os }})
     needs: frontend
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
@@ -56,23 +56,42 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel, windows-2022, ubuntu-22.04]
+        lane: ${{ fromJSON(inputs.tier == 'pr' && '["checks","packages"]' || '["checks","packages","updater"]') }}
+        # Keep within five concurrent macOS jobs. The faster ARM runner
+        # installs the updater after its packages, reusing the same build.
+        exclude:
+          - os: macos-15
+            lane: updater
     env:
       CI_REPORT_DIR: ${{ github.workspace }}/test-results/diagnostics
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-desktop
+        with:
+          # PR packages share debug dependencies with checks. Optimized
+          # packages and updater fixtures need their own warm cache.
+          rust-cache-group: ${{ (matrix.lane == 'checks' || inputs.tier == 'pr') && 'native' || 'native-release' }}
+          save-rust-cache: ${{ matrix.lane == 'checks' || (matrix.lane == 'packages' && inputs.tier != 'pr') }}
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: frontend-assets-${{ inputs.tier }}
           path: apps/desktop/.output/public/
       - run: node scripts/ci-run.mjs platform-script-contracts 180 node --test scripts/launchers.test.mjs scripts/process-runner.test.mjs scripts/package-check.test.mjs scripts/appimage-check.test.mjs scripts/nuxt-runtime.test.mjs
+        if: matrix.lane == 'checks'
       - run: node scripts/ci-run.mjs native-clippy 900 cargo clippy --locked --all-targets -- -D warnings
+        if: matrix.lane == 'checks'
       - run: node scripts/ci-run.mjs native-unit-worker 900 node scripts/rust-tests.mjs
+        if: matrix.lane == 'checks'
       - run: node scripts/ci-run.mjs signature-contract 600 node --test scripts/signature-check.test.mjs
+        if: matrix.lane == 'checks'
       - run: node scripts/ci-run.mjs native-check 600 cargo check --locked
+        if: matrix.lane == 'checks'
       - run: node scripts/ci-run.mjs fixture-check 600 cargo clippy --locked --all-targets --features integration-test -- -D warnings
+        if: matrix.lane == 'checks'
       - run: node scripts/ci-run.mjs os-probe-build-check 600 cargo check --locked --all-targets --features os-integration-test
+        if: matrix.lane == 'checks'
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.lane == 'checks'
         with:
           path: |
             ~/.cache/ms-playwright
@@ -80,53 +99,55 @@ jobs:
             ~/AppData/Local/ms-playwright
           key: playwright-${{ matrix.os }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/package-lock.json') }}
       - run: node ../../scripts/ci-run.mjs browser-install 300 npx playwright install --with-deps chromium
+        if: matrix.lane == 'checks'
         working-directory: apps/desktop
       - run: node ../../scripts/ci-run.mjs browser-smoke 180 npm run test:e2e
+        if: matrix.lane == 'checks'
         working-directory: apps/desktop
       - name: Fast platform webview path
-        if: runner.os != 'Linux'
+        if: matrix.lane == 'checks' && runner.os != 'Linux'
         run: node scripts/ci-run.mjs fast-native 1500 node scripts/native-smoke.mjs
       - name: Expanded platform webview path
-        if: runner.os != 'Linux'
+        if: matrix.lane == 'checks' && runner.os != 'Linux'
         run: node scripts/ci-run.mjs worker-native-ui 1500 node scripts/native-integration.mjs
       - name: Linux platform webview paths in isolated display/session
-        if: runner.os == 'Linux'
+        if: matrix.lane == 'checks' && runner.os == 'Linux'
         run: |
           dbus-run-session -- xvfb-run -a node scripts/ci-run.mjs fast-native 1500 node scripts/native-smoke.mjs
           dbus-run-session -- xvfb-run -a node scripts/ci-run.mjs worker-native-ui 1500 node scripts/native-integration.mjs
       - name: Unsigned platform packages and isolated upgrade launch
-        if: runner.os != 'Linux'
+        if: matrix.lane == 'packages' && runner.os != 'Linux'
         run: node scripts/ci-run.mjs unsigned-packages 3600 node scripts/package-check.mjs ${{ inputs.tier != 'pr' && '--release' || '' }}
       - name: Linux packages and isolated upgrade launch
-        if: runner.os == 'Linux'
+        if: matrix.lane == 'packages' && runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a node scripts/ci-run.mjs unsigned-packages 3600 node scripts/package-check.mjs ${{ inputs.tier != 'pr' && '--release' || '' }}
       - name: Long-run production worker changes
-        if: inputs.tier != 'pr'
+        if: matrix.lane == 'checks' && inputs.tier != 'pr'
         run: node scripts/ci-run.mjs sync-endurance 1200 node scripts/rust-tests.mjs --endurance
       - name: Actual disposable credential and autostart adapters
-        if: inputs.tier != 'pr' && runner.os != 'Linux'
+        if: matrix.lane == 'checks' && inputs.tier != 'pr' && runner.os != 'Linux'
         run: node scripts/ci-run.mjs actual-os-adapters 600 node scripts/os-integration.mjs
         env:
           WOWTHING_OS_TESTS: '1'
       - name: Actual ephemeral Linux Secret Service and unavailable backend
-        if: inputs.tier != 'pr' && runner.os == 'Linux'
+        if: matrix.lane == 'checks' && inputs.tier != 'pr' && runner.os == 'Linux'
         run: dbus-run-session -- bash scripts/linux-os-probe.sh
         env:
           WOWTHING_OS_TESTS: '1'
       - name: Signed updater rejection, installation and candidate relaunch
-        if: inputs.tier != 'pr' && runner.os != 'Linux'
+        if: (matrix.lane == 'updater' || (matrix.os == 'macos-15' && matrix.lane == 'packages')) && inputs.tier != 'pr' && runner.os != 'Linux'
         run: node scripts/ci-run.mjs updater-install 3600 node scripts/updater-install.mjs --release
       - name: Linux signed updater installation in isolated display/session
-        if: inputs.tier != 'pr' && runner.os == 'Linux'
+        if: matrix.lane == 'updater' && inputs.tier != 'pr' && runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a node scripts/ci-run.mjs updater-install 3600 node scripts/updater-install.mjs --release
       - name: Collect current-run native crashes and metadata
         if: always()
         run: node scripts/ci-diagnostics.mjs --collect-crashes
-      - name: Preserve native and browser reports
+      - name: Preserve lane reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: diagnostics-${{ inputs.tier }}-${{ matrix.os }}
+          name: diagnostics-${{ inputs.tier }}-${{ matrix.os }}-${{ matrix.lane }}
           path: |
             test-results/
             apps/desktop/test-results/

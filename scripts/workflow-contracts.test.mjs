@@ -108,3 +108,32 @@ test('every script contract test runs in a CI tier', async () => {
   const tests = (await readdir(new URL('./', import.meta.url))).filter(name => name.endsWith('.test.mjs'))
   for (const name of tests) assert.match(commands, new RegExp(`scripts/${name.replaceAll('.', '\\.')}\\b`), `${name} is not run by desktop-checks.yml`)
 })
+
+test('native lanes retain PR packages and run each extended updater exactly once', async () => {
+  const { native } = (await workflow('desktop-checks.yml')).jobs
+  const { matrix } = native.strategy
+  assert.equal(native.strategy['fail-fast'], false)
+  assert.equal(matrix.lane, '${{ fromJSON(inputs.tier == \'pr\' && \'["checks","packages"]\' || \'["checks","packages","updater"]\') }}')
+  assert.deepEqual(matrix.exclude, [{ os: 'macos-15', lane: 'updater' }])
+
+  const commands = command => native.steps.filter(step => step.run?.includes(command))
+  const conditions = command => commands(command).map(step => step.if)
+  for (const command of ['native-clippy', 'native-unit-worker', 'signature-contract', 'browser-install', 'browser-smoke']) {
+    assert.deepEqual(conditions(command), ['matrix.lane == \'checks\''])
+  }
+  for (const command of ['fast-native', 'worker-native-ui', 'unsigned-packages']) {
+    const lane = command === 'unsigned-packages' ? 'packages' : 'checks'
+    assert.deepEqual(conditions(command), ['!=', '=='].map(op => `matrix.lane == '${lane}' && runner.os ${op} 'Linux'`))
+  }
+  for (const step of commands('unsigned-packages')) assert.match(step.run, /inputs.tier != 'pr' && '--release'/)
+  assert.deepEqual(conditions('updater-install.mjs'), [
+    '(matrix.lane == \'updater\' || (matrix.os == \'macos-15\' && matrix.lane == \'packages\')) && inputs.tier != \'pr\' && runner.os != \'Linux\'',
+    'matrix.lane == \'updater\' && inputs.tier != \'pr\' && runner.os == \'Linux\'',
+  ])
+  const upload = native.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))
+  assert.equal(upload.if, 'always()')
+  assert.equal(upload.with.name, 'diagnostics-${{ inputs.tier }}-${{ matrix.os }}-${{ matrix.lane }}')
+  const setup = native.steps.find(step => step.uses === './.github/actions/setup-desktop')
+  assert.match(setup.with['rust-cache-group'], /\(matrix.lane == 'checks' \|\| inputs.tier == 'pr'\) && 'native' \|\| 'native-release'/)
+  assert.match(setup.with['save-rust-cache'], /matrix.lane == 'checks' \|\| \(matrix.lane == 'packages' && inputs.tier != 'pr'\)/)
+})
